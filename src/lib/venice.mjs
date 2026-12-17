@@ -8,6 +8,7 @@
  */
 import { setTimeout as delay } from 'node:timers/promises'
 import { warn } from './log.mjs'
+import { discard, waitForResult } from './admission.mjs'
 import { readFile } from 'node:fs/promises'
 import {
   apiBase,
@@ -30,8 +31,10 @@ const AGENT_IMAGE_PATH = '/api/inference/chat/agents/venice?paidImagesMode=block
 
 let state = null
 let sessionFlight = null
-let tokenFlight = null
-let attestation = null
+const tokenFlights = new WeakMap()
+// Scope both the cached result and any pending preparation to the loaded
+// session. An older response must never populate a new session after reload.
+const attestations = new WeakMap()
 
 /** An error preparing access to the service. Only 401 requires sign-in. */
 export class SignInError extends Error {
@@ -46,10 +49,16 @@ export class SignInError extends Error {
 
 // Only an actual authorization failure should trigger a client's login UI.
 async function identityFailure(response, stage) {
-  await response.body?.cancel().catch(() => {})
+  discard(response.body)
   const status = [401, 403, 429, 503, 504].includes(response.status) ? response.status : 502
   const action = status === 401 ? ' Sign in again on the proxy host.' : ''
-  throw new SignInError(`Identity service ${stage} failed (HTTP ${response.status}).${action}`, stage, status)
+  const error = new SignInError(`Identity service ${stage} failed (HTTP ${response.status}).${action}`, stage, status)
+  if (status === 429) error.retryAfter = response.headers.get('retry-after')
+  throw error
+}
+
+function assertActive(session) {
+  if (!session || session !== state) throw new SignInError('The active session changed while preparing this request.', 'session', 409)
 }
 
 export async function readSession() {
@@ -68,25 +77,28 @@ export async function readSession() {
 export async function loadSession({ force = false } = {}) {
   if (state && !force) return state
   if (sessionFlight && !force) return sessionFlight
-  const pending = readSession()
+  if (force) state = null
+  const pending = readSession().then(loaded => {
+    if (sessionFlight !== pending) throw new SignInError('The active session changed during reload.', 'session', 409)
+    state = loaded
+    return loaded
+  })
   sessionFlight = pending
   try {
-    state = await pending
-    return state
+    return await pending
   } finally {
     if (sessionFlight === pending) sessionFlight = null
   }
 }
 
-export async function saveSession() {
-  atomicWritePrivateFile(sessionFile, JSON.stringify(state, null, 1))
+export async function saveSession(session = state) {
+  assertActive(session)
+  atomicWritePrivateFile(sessionFile, JSON.stringify(session, null, 1))
 }
 
 export function resetSessionCache() {
   state = null
   sessionFlight = null
-  tokenFlight = null
-  attestation = null
 }
 
 /** Only venice.ai and its Clerk backend are ever contacted. */
@@ -126,9 +138,10 @@ export function transportFor(url) {
  * sent, so Cloudflare's `cf_clearance` (which is bound to the browser) cannot
  * invalidate the session.
  */
-export async function veneziaFetch(url, init = {}) {
+export async function veneziaFetch(url, init = {}, expectedSession) {
   assertDestination(url)
   const session = await loadSession()
+  assertActive(expectedSession ?? session)
   const headers = new Headers(init.headers)
   headers.set('user-agent', session.userAgent)
   headers.set('origin', 'https://venice.ai')
@@ -146,14 +159,14 @@ export async function veneziaFetch(url, init = {}) {
   const rotated = response.headers.getSetCookie().find((cookie) => cookie.startsWith('__client='))
   if (rotated) {
     const value = rotated.slice('__client='.length).split(';')[0]
-    if (value && value !== session.client) {
+    if (state === session && value && value !== session.client) {
       session.client = value
-      await saveSession()
+      await saveSession(session)
     }
   }
 
   if (isCloudflareBlock(response.status, response.headers)) {
-    await response.body?.cancel()
+    discard(response.body)
     const challenge = response.headers.get('cf-mitigated') === 'challenge'
     throw new SignInError(
       challenge ? 'Venice requires interactive verification. Open Venice in your browser.'
@@ -167,9 +180,12 @@ export async function veneziaFetch(url, init = {}) {
 
 /** Reads the active session id and account from Clerk. */
 async function ensureSessionIdentity(session) {
-  const response = await veneziaFetch(`${clerkBase}/v1/client${clerkVersion}`)
+  const response = await veneziaFetch(`${clerkBase}/v1/client${clerkVersion}`, {
+    signal: AbortSignal.timeout(Math.min(requestTimeoutMs, 15000)),
+  }, session)
   if (!response.ok) return identityFailure(response, 'identity')
   const data = await response.json()
+  assertActive(session)
   const list = data?.response?.sessions ?? data?.client?.sessions
   if (!Array.isArray(list)) throw new SignInError('Invalid identity service response', 'identity', 502)
   const sessions = list.filter((item) => item.status === 'active')
@@ -189,10 +205,11 @@ async function ensureSessionIdentity(session) {
  */
 export async function mintToken({ force = false } = {}) {
   const session = await loadSession()
+  assertActive(session)
   if (!force && session.access && session.expires > Date.now() + tokenRefreshSkewMs) return session.access
-  if (tokenFlight) return tokenFlight
+  if (tokenFlights.has(session)) return tokenFlights.get(session)
 
-  tokenFlight = (async () => {
+  const pending = (async () => {
     try {
       if (!session.sessionId) await ensureSessionIdentity(session)
       for (let attempt = 0; attempt < 2; attempt++) {
@@ -202,50 +219,80 @@ export async function mintToken({ force = false } = {}) {
             method: 'POST',
             headers: { 'content-type': 'application/x-www-form-urlencoded' },
             body: 'organization_id=&tab_state=focused&force_origin=true',
+            signal: AbortSignal.timeout(Math.min(requestTimeoutMs, 15000)),
           },
+          session,
         )
         if (response.status === 401 && attempt === 0) {
-          await response.body?.cancel().catch(() => {})
+          discard(response.body)
           await ensureSessionIdentity(session)
           continue
         }
         if (!response.ok) return await identityFailure(response, 'token')
         const { jwt } = await response.json()
+        assertActive(session)
         const claims = JSON.parse(Buffer.from(jwt.split('.')[1], 'base64url').toString('utf8'))
         if (claims.sub && session.uid && claims.sub !== session.uid) {
           throw new SignInError('the signed-in account changed; sign in again')
         }
         session.access = jwt
         session.expires = claims.exp * 1000
-        await saveSession()
+        await saveSession(session)
         return jwt
       }
       throw new Error('could not mint a Venice session token')
     } finally {
-      tokenFlight = null
+      tokenFlights.delete(session)
     }
   })()
 
-  return tokenFlight
+  tokenFlights.set(session, pending)
+  return pending
 }
 
-/** Some inference requests carry a short-lived client attestation token. */
-async function attestationToken(headers) {
-  if (attestation && attestation.expires > Date.now()) return attestation.value
+async function requestAttestation(headers, session) {
   const response = await veneziaFetch(`${apiBase}/api/app/user/client_attestation/mint`, {
     method: 'POST',
     headers: { ...headers, 'content-type': 'application/json' },
     body: JSON.stringify({ env: {} }),
-  })
+    signal: AbortSignal.timeout(Math.min(requestTimeoutMs, 15000)),
+  }, session)
   if (!response.ok) {
-    await response.body?.cancel()
-    if (response.status === 429) throw new SignInError('Venice rate limit', 'attestation', 429)
+    discard(response.body)
+    if (response.status === 429) {
+      throw Object.assign(new SignInError('Venice rate limit', 'attestation', 429), {
+        retryAfter: response.headers.get('retry-after'),
+      })
+    }
     return null
   }
-  const data = await response.json().catch(() => null)
-  if (!data?.token) return null
-  attestation = { value: data.token, expires: Date.now() + attestationTtlMs }
-  return data.token
+  const data = await response.json().catch(error => {
+    if (error.name === 'TimeoutError' || error.name === 'AbortError') throw error
+    return null
+  })
+  return data?.token || null
+}
+
+/** Burst requests need one preparation, but still generate independent answers. */
+async function attestationToken(session, headers, signal) {
+  signal.throwIfAborted()
+  let entry = attestations.get(session)
+  if (entry?.expires > Date.now()) return entry.value
+  if (!entry?.pending) {
+    entry = {}
+    entry.pending = requestAttestation(headers, session).then(value => {
+      if (value) {
+        entry.value = value
+        entry.expires = Date.now() + attestationTtlMs
+      }
+      return value
+    }).finally(() => {
+      entry.pending = null
+      if (!entry.value) attestations.delete(session)
+    })
+    attestations.set(session, entry)
+  }
+  return waitForResult(entry.pending, signal)
 }
 
 /**
@@ -279,11 +326,11 @@ export function freeInCatalogue(catalogue, id) {
 // in-flight catalogue request, never a previous positive result. Each caller
 // checks its own abort signal before sending, independently of its neighbours.
 const catalogueFlights = new WeakMap()
-async function readCatalogue(headers) {
+async function readCatalogue(headers, session) {
   const response = await veneziaFetch(apiBase + '/api/app/models', {
     headers: { authorization: headers.authorization },
     signal: AbortSignal.timeout(Math.min(requestTimeoutMs, 15000)),
-  })
+  }, session)
   if (!response.ok) return identityFailure(response, 'catalogue')
   return response.json()
 }
@@ -292,10 +339,10 @@ async function verifyFreeModel(session, id, headers, signal) {
   signal.throwIfAborted()
   let flight = catalogueFlights.get(session)
   if (!flight) {
-    flight = readCatalogue(headers).finally(() => catalogueFlights.delete(session))
+    flight = readCatalogue(headers, session).finally(() => catalogueFlights.delete(session))
     catalogueFlights.set(session, flight)
   }
-  const catalogue = await flight
+  const catalogue = await waitForResult(flight, signal)
   signal.throwIfAborted()
   const availability = catalogueAvailability(catalogue, id)
   if (availability !== 'free') {
@@ -327,7 +374,9 @@ export async function upstreamChat(body, route = INFERENCE_PATH, signal, files =
   }
 
   for (let attempt = 0; attempt < 2; attempt++) {
-    const access = await mintToken({ force: attempt > 0 })
+    timeout.throwIfAborted()
+    const access = await waitForResult(mintToken({ force: attempt > 0 }), timeout)
+    assertActive(session)
     const headers = {
       authorization: `Bearer ${access}`,
       'content-type': contentType,
@@ -348,17 +397,19 @@ export async function upstreamChat(body, route = INFERENCE_PATH, signal, files =
       }
     }
     if (route.startsWith('/api/inference/')) {
-      const token = await attestationToken(headers)
+      const token = await attestationToken(session, headers, timeout)
       if (token) headers['x-venice-client-attestation'] = token
     }
+    timeout.throwIfAborted()
+    assertActive(session)
     const response = await veneziaFetch(apiBase + route, {
       method: 'POST',
       headers,
       body: payload,
       signal: timeout,
-    })
+    }, session)
     if (response.status === 401 && attempt === 0) {
-      await response.body?.cancel()
+      discard(response.body)
       continue
     }
     return response

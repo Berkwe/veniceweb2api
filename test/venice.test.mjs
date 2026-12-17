@@ -36,6 +36,40 @@ test('concurrent startup and token mint share one session and persist rotated cr
   assert.ok(saved().expires > Date.now())
 })
 
+test('a late read cannot replace the state selected by a subsequent reload', async () => {
+  const first = assert.rejects(loadSession(), { status: 409 })
+  resetSessionCache()
+  const current = await loadSession({ force: true })
+  await first
+  assert.equal(await loadSession(), current)
+})
+
+test('a stale response cannot save old state or clear a newer in-flight refresh', { timeout: 5000 }, async t => {
+  const delays = [Promise.withResolvers(), Promise.withResolvers()]
+  const started = [Promise.withResolvers(), Promise.withResolvers()]
+  let requests = 0
+  t.mock.method(globalThis, 'fetch', async () => {
+    const n = requests++
+    started[n]?.resolve()
+    if (delays[n]) await delays[n].promise
+    return Response.json({ jwt: jwt() }, { headers: { 'set-cookie': '__client=rotation-' + n + '; Path=/' } })
+  })
+  const old = assert.rejects(mintToken(), { status: 409 })
+  await started[0].promise
+  resetSessionCache()
+  const current = mintToken()
+  await started[1].promise
+  delays[0].resolve()
+  await old
+  assert.equal(saved().client, 'test-cookie')
+  const joined = mintToken()
+  await new Promise(resolve => setImmediate(resolve))
+  delays[1].resolve()
+  assert.equal(await current, await joined)
+  assert.equal(requests, 2)
+  assert.equal(saved().client, 'rotation-1')
+})
+
 test('a rejected Clerk session is rediscovered before the next mint', async (t) => {
   let calls = 0
   t.mock.method(globalThis, 'fetch', async (url) => {
@@ -231,4 +265,97 @@ test('concurrent chats share one catalogue check and apply it per model', async 
   assert.equal(denied.reason.stage, 'model_availability')
   assert.equal(checks, 1)
   assert.equal(generations, 1)
+})
+
+const flashRequest = signal => upstreamChat({ modelId: 'deepseek-v4-1-flash-1214' }, '/api/inference/chat', signal)
+
+test('a cold burst shares preparation while each generation has its own response', async t => {
+  let prepares = 0, dispatches = 0
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    if (url.includes('/tokens')) return Response.json({ jwt: jwt() })
+    if (url.endsWith('/mint')) {
+      prepares++
+      await new Promise(resolve => setImmediate(resolve))
+      return Response.json({ token: 'test-attestation' })
+    }
+    assert.equal(init.headers.get('x-venice-client-attestation'), 'test-attestation')
+    return new Response(String(++dispatches))
+  })
+  const replies = await Promise.all(Array.from({ length: 32 }, () => flashRequest().then(r => r.text())))
+  assert.equal(new Set(replies).size, 32)
+  assert.equal(prepares, 1)
+  assert.equal((await flashRequest()).status, 200)
+  assert.equal(prepares, 1)
+  assert.equal(dispatches, 33)
+})
+
+test('an aborted caller leaves shared preparation immediately without cancelling other requests', { timeout: 3000 }, async t => {
+  let count = 0
+  const start = Promise.withResolvers()
+  const pending = Promise.withResolvers()
+  const abort = new AbortController()
+  t.mock.method(globalThis, 'fetch', async url => {
+    if (url.includes('/tokens')) return Response.json({ jwt: jwt() })
+    if (url.endsWith('/mint')) {
+      start.resolve()
+      return pending.promise
+    }
+    count++
+    return new Response('ok')
+  })
+  const rejected = assert.rejects(flashRequest(abort.signal), { name: 'AbortError' })
+  const other = flashRequest()
+  await start.promise
+  abort.abort()
+  await rejected
+  assert.equal(count, 0)
+  pending.resolve(Response.json({ token: 'test-attestation' }))
+  assert.equal(await (await other).text(), 'ok')
+  assert.equal(count, 1)
+})
+
+test('a shared 429 retains Retry-After and never causes a generation or a poisoned cache', async t => {
+  let attempts = 0, dispatches = 0
+  t.mock.method(globalThis, 'fetch', async url => {
+    if (url.includes('/tokens')) return Response.json({ jwt: jwt() })
+    if (url.endsWith('/mint')) {
+      await new Promise(resolve => setImmediate(resolve))
+      return ++attempts === 1
+        ? new Response('', { status: 429, headers: { 'Retry-After': '9' } })
+        : Response.json({ token: 'test-attestation' })
+    }
+    dispatches++
+    return new Response('ok')
+  })
+  const results = await Promise.allSettled([flashRequest(), flashRequest(), flashRequest()])
+  assert.ok(results.every(r => r.status === 'rejected' && r.reason.status === 429 && r.reason.retryAfter === '9'))
+  assert.equal(attempts, 1)
+  assert.equal(dispatches, 0)
+  assert.equal((await flashRequest()).status, 200)
+  assert.equal(attempts, 2)
+  assert.equal(dispatches, 1)
+})
+
+test('reloading during preparation isolates the new session from a late result', async t => {
+  const pending = Promise.withResolvers(), start = Promise.withResolvers()
+  let attempts = 0
+  const used = []
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    if (url.includes('/tokens')) return Response.json({ jwt: jwt() })
+    if (url.endsWith('/mint')) {
+      if (++attempts === 1) { start.resolve(); return pending.promise }
+      return Response.json({ token: 'new-test' })
+    }
+    used.push(init.headers.get('x-venice-client-attestation'))
+    return new Response('ok')
+  })
+  const first = assert.rejects(flashRequest(), { status: 409 })
+  await start.promise
+  resetSessionCache()
+  assert.equal((await flashRequest()).status, 200)
+  pending.resolve(Response.json({ token: 'old-test' }))
+  await first
+  assert.equal((await flashRequest()).status, 200)
+  assert.deepEqual(used, ['new-test', 'new-test'])
+  assert.equal(attempts, 2)
 })

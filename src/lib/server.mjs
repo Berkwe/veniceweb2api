@@ -11,6 +11,7 @@
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { writeFileSync } from 'node:fs'
+import { createAdmission, discard, withHeadersTimeout, withRetryAfter } from './admission.mjs'
 import { chatRouteOverride, debug, dumpFile, host, judgeEnabled, judgeModelFor, judgeTimeoutMs, port, providerID } from './config.mjs'
 import {
   RequestError, isRateLimit, requiredToolChoice,
@@ -197,7 +198,7 @@ export async function* collectStream(upstreamBody, mapping, chunk, { stopServerL
   const reader = upstreamBody.getReader()
   // Some transports resolve the headers before cancellation is wired to the
   // body. Wake a pending read immediately on downstream disconnect.
-  const onAbort = () => { reader.cancel(signal.reason).catch(() => {}) }
+  const onAbort = () => discard(reader, signal.reason)
   signal?.addEventListener('abort', onAbort, { once: true })
   let firstText = true
   const nativeRunnerSteps = new Set()
@@ -337,7 +338,7 @@ export async function* collectStream(upstreamBody, mapping, chunk, { stopServerL
     }
   } finally {
     signal?.removeEventListener('abort', onAbort)
-    await reader.cancel().catch(() => {})
+    discard(reader)
   }
   if (mapping.classic && mapping.caretMarker && state.text) {
     state.text = restoreNumericCarets(state.text, mapping.caretMarker)
@@ -377,7 +378,7 @@ export async function askJudge(body, message, signal, chat = upstreamChat) {
     const judgeSignal = signal ? AbortSignal.any([signal, timeout]) : timeout
     const response = await sendChat(chat, request, mapping, judgeSignal)
     if (!response.ok) {
-      await response.body?.cancel()
+      discard(response.body)
       warn(`  ~ judge: HTTP ${response.status}, keeping the reply`)
       return null
     }
@@ -550,7 +551,7 @@ export async function* openaiChunks(body, mapping, upstreamBody, signal, trace =
         }
         const retryResponse = await sendChat(chat, recoveryRequest, retryMapping, signal)
         if (!retryResponse.ok) {
-          await retryResponse.body?.cancel()
+          discard(retryResponse.body)
           if (retryResponse.status === 429) {
             throw Object.assign(new Error('Upstream error (429)'), { retryAfter: retryResponse.headers?.get('retry-after') })
           }
@@ -663,7 +664,7 @@ async function imageRequest(label, body, files, requestedModel, signal) {
     throw new UpstreamImageError(error instanceof SignInError ? error.status : 502, error.message)
   }
   if (!upstream.ok) {
-    await upstream.body?.cancel().catch(() => {})
+    discard(upstream.body)
     throw new UpstreamImageError(upstream.status, `Venice responded HTTP ${upstream.status}`)
   }
   const collector = imageCollector()
@@ -676,7 +677,7 @@ async function imageRequest(label, body, files, requestedModel, signal) {
       if (done) break
     }
   } catch (error) {
-    await reader.cancel().catch(() => {})
+    discard(reader)
     throw new UpstreamImageError(error.name === 'TimeoutError' ? 504 : 502, `${label} failed: ${error.message}`)
   }
   const { images, text } = collector.result()
@@ -851,6 +852,7 @@ async function handleChat(req, res, recordOutcome, chat, heartbeatMs) {
   mapping.promptTokens = mappedPromptTokens(mapping.request, mapping.images)
   stats.mappedMs = Date.now() - started
   stats.shortenedResults = mapping.shortenedResults
+  if (mapping.savedToolChars) stats.savedToolChars = mapping.savedToolChars
   stats.stream = body.stream !== false
   stats.reasoningMode = mapping.request.reasoningMode
   stats.withTools = mapping.emulatedTools
@@ -894,7 +896,7 @@ async function handleChat(req, res, recordOutcome, chat, heartbeatMs) {
     if (abort.signal.aborted) return
     if (error instanceof RequestError) throw error
     const status = error instanceof SignInError ? error.status : error.name === 'TimeoutError' ? 504 : 502
-    const stage = error instanceof SignInError ? error.stage : 'transport'
+    const stage = error instanceof SignInError ? error.stage : error.name === 'TimeoutError' && error.stage === 'headers' ? 'headers' : 'transport'
     if (stage === 'challenge') showChallengeInBrowser()
     if (stage === 'model_availability') {
       Object.assign(stats, { stage, status: 403, availability: error.availability })
@@ -903,17 +905,17 @@ async function handleChat(req, res, recordOutcome, chat, heartbeatMs) {
     stats.curlCode = error.curlCode
     outcome(stage, status)
     warn(`request failed stage=${stage} HTTP=${status} elapsed_ms=${Date.now() - started}`)
-    return openaiError(res, status, error.message, status === 429 ? 'rate_limit_error' : status === 504 ? 'timeout_error' : undefined)
+    return openaiError(res, status, error.message, status === 429 ? 'rate_limit_error' : status === 504 ? 'timeout_error' : undefined, undefined, error.retryAfter)
   }
 
   if (!upstream.ok) {
     if (upstream.status === 429) {
-      await upstream.body?.cancel()
+      discard(upstream.body)
       outcome('inference', 429)
       const retry = upstream.headers.get('retry-after')
       return openaiError(res, 429, 'Venice rate limit', 'rate_limit_error', undefined, retry)
     }
-    await upstream.body?.cancel().catch(() => {})
+    discard(upstream.body)
     outcome('inference', upstream.status)
     warn(`request failed stage=inference HTTP=${upstream.status} elapsed_ms=${Date.now() - started}`)
     return openaiError(res, upstream.status, `Venice responded HTTP ${upstream.status}`)
@@ -924,6 +926,10 @@ async function handleChat(req, res, recordOutcome, chat, heartbeatMs) {
   const chunks = openaiChunks(body, mapping, upstream.body, abort.signal, trace, { chat, judge: (body, message, signal) => askJudge(body, message, signal, chat) })
   const streamError = error => {
     if (abort.signal.aborted) return
+    if (error instanceof SignInError) {
+      outcome(error.stage, error.status)
+      return openaiError(res, error.status, error.message, error.status === 429 ? 'rate_limit_error' : undefined, undefined, error.retryAfter)
+    }
     if ([402, 403].includes(error.upstreamStatus)) {
       outcome('stream', error.upstreamStatus)
       return openaiError(res, error.upstreamStatus, `Venice responded HTTP ${error.upstreamStatus}`, 'permission_error')
@@ -931,7 +937,7 @@ async function handleChat(req, res, recordOutcome, chat, heartbeatMs) {
     const status = isRateLimit(error.message) ? 429 : error.name === 'TimeoutError' ? 504 : 502
     const type = status === 429 ? 'rate_limit_error' : status === 504 ? 'timeout_error' : 'venice_web_error'
     const message = status === 429 ? 'Venice rate limit' : status === 504 ? 'Venice stream timeout' : 'Upstream chat did not complete'
-    outcome('stream', status)
+    outcome(status === 504 && error.stage === 'headers' ? 'headers' : 'stream', status)
     warn('stream error:', status, error.message)
     return openaiError(res, status, message, type, undefined, error.retryAfter)
   }
@@ -991,7 +997,10 @@ async function handleChat(req, res, recordOutcome, chat, heartbeatMs) {
   res.end()
 }
 
-export function createServer({ chat = upstreamChat, startup = {}, heartbeatMs = 15_000 } = {}) {
+export function createServer({ chat, startup = {}, heartbeatMs = 15_000, maxConcurrent, headersTimeoutMs } = {}) {
+  const admission = createAdmission(maxConcurrent)
+  const provider = withRetryAfter(upstreamChat)
+  chat = withHeadersTimeout(chat ?? provider.chat, headersTimeoutMs)
   // This is a passive snapshot, never a billable inference probe.
   let lastChat = null
   function recordOutcome(stage, status) {
@@ -1011,6 +1020,7 @@ export function createServer({ chat = upstreamChat, startup = {}, heartbeatMs = 
           account: session?.email ?? null,
           provider: providerID,
           models: Object.keys(MODELS).length,
+          admission: admission.snapshot(),
         })
       }
 
@@ -1018,19 +1028,19 @@ export function createServer({ chat = upstreamChat, startup = {}, heartbeatMs = 
         return json(res, 200, modelList())
       }
 
-      if (req.method === 'POST' && url.pathname.endsWith('/images/generations')) {
-        return await handleImageGenerations(req, res)
-      }
-
-      if (req.method === 'POST' && url.pathname.endsWith('/images/edits')) {
-        return await handleImageEdits(req, res)
-      }
-
-      if (req.method === 'POST' && url.pathname.endsWith('/chat/completions')) {
+      if (req.method === 'POST' && /\/(?:images\/(?:generations|edits)|chat\/completions)$/.test(url.pathname)) {
+        if (!admission.accept(res)) {
+          res.setHeader('retry-after', '1')
+          res.setHeader('connection', 'close')
+          return openaiError(res, 503, 'Too many requests in progress. Retry shortly.', 'server_error', 'server_busy')
+        }
+        if (url.pathname.endsWith('/images/generations')) return await handleImageGenerations(req, res)
+        if (url.pathname.endsWith('/images/edits')) return await handleImageEdits(req, res)
         return await handleChat(req, res, recordOutcome, chat, heartbeatMs)
       }
 
       if (req.method === 'POST' && url.pathname === '/reload') {
+        provider.reset()
         resetSessionCache()
         const session = await loadSession({ force: true })
         startup.failure = null

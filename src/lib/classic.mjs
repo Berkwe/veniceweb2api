@@ -195,7 +195,7 @@ export function classicReader() {
     if (value?.error || value?.kind === 'error') {
       failed = true
       const message = typeof value.error === 'string' ? value.error : (value.error?.message ?? value.message ?? value.content ?? 'Classic stream failed')
-      return [{ type: 'error', code: value.error?.code ?? value.code, status: value.status, message: `Venice: ${message}` }]
+      return [{ type: 'error', code: value.error?.code ?? value.code, status: value.status ?? value.error?.status, message: `Venice: ${message}` }]
     }
     if (value?.kind === 'content') {
       const out = []

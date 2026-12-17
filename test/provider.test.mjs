@@ -303,7 +303,8 @@ test('diagnostic report includes the rotated file and separates availability fro
   ], { env: { ...process.env, VENICE_WEB_CONFIG_DIR: tmp }, encoding: 'utf8' })
   assert.equal(JSON.parse(exec()).requests, 0)
   const row = values => JSON.stringify({ model: flash, status: 200, elapsedMs: 30, ...values }) + '\n'
-  writeFileSync(path.join(tmp, 'requests.jsonl.1'), row({ model: 'private-id' }) + row({ dropped: 1, retries: 1, compactions: 2, caretRewrite: true, protectedCarets: 4 }))
+  writeFileSync(path.join(tmp, 'requests.jsonl.1'), row({ model: 'private-id' }) + row({ status: 504, stage: 'headers' }) +
+    row({ dropped: 1, retries: 1, compactions: 2, caretRewrite: true, protectedCarets: 4, savedToolChars: 600 }))
   writeFileSync(path.join(tmp, 'requests.jsonl'), row({ elapsedMs: 60, toolCalls: 2, content: 'private-input' }) +
     row({ elapsedMs: 700, status: 403, stage: 'model_availability' }) + 'incomplete line')
   const output = exec()
@@ -324,5 +325,8 @@ test('diagnostic report includes the rotated file and separates availability fro
   assert.equal(summary.compactions, 2)
   assert.equal(summary.caretRewrites, 1)
   assert.equal(summary.protectedCarets, 4)
+  assert.equal(summary.savedToolChars, 600)
+  assert.equal(summary.headerTimeouts, 0)
+  assert.equal(JSON.parse(exec('4')).summary[0].headerTimeouts, 1)
   assert.deepEqual(summary.status, { 200: 2, 403: 1 })
 })
