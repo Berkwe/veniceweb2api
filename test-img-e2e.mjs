@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 
 const PORT = process.env.PORT ?? '3463'
 const PROXY = `http://127.0.0.1:${PORT}/v1/chat/completions`
-const MODEL = 'deepseek-v4-1-flash-1017'
+const MODEL = 'deepseek-v4-1-flash-1214'
 const img = (file) => 'data:image/png;base64,' + readFileSync(file).toString('base64')
 
 async function call(payload) {

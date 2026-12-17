@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { modelIds } from '../src/lib/models.mjs'
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
@@ -38,8 +39,20 @@ test('Windows installer configures a checkout from a different directory without
   })
   assert.equal(result.status, 0, result.stderr)
   const config = JSON.parse(readFileSync(env.OPENCODE_CONFIG, 'utf8'))
-  assert.equal(Object.keys(config.providers['venice-web'].models).length, 30)
+  assert.deepEqual(Object.keys(config.providers['venice-web'].models), modelIds)
   assert.equal(config.providers['venice-web'].settings.baseURL, 'http://127.0.0.1:4567/v1')
+})
+
+test('Windows installer forwards -BaseUrl and a later sync preserves it', windows, (t) => {
+  const { dir, env } = fixture(t)
+  const endpoint = 'https://example.invalid/team/v1'
+  const result = spawnSync(powershell, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(root, 'install.ps1'), '-BaseUrl', endpoint], {
+    cwd: dir, env, encoding: 'utf8', timeout: 20_000,
+  })
+  assert.equal(result.status, 0, result.stderr)
+  const sync = spawnSync(process.execPath, [path.join(root, 'src', 'sync.mjs')], { cwd: dir, env, encoding: 'utf8' })
+  assert.equal(sync.status, 0, sync.stderr)
+  assert.equal(JSON.parse(readFileSync(env.OPENCODE_CONFIG, 'utf8')).providers['venice-web'].settings.baseURL, endpoint)
 })
 
 test('Windows hidden login accepts a bare cookie and blank User-Agent (mock Clerk)', windows, (t) => {
@@ -97,7 +110,7 @@ test('Windows launcher starts the real proxy with a custom port', windows, async
   const health = await fetch(`${base}/health`).then((r) => r.json())
   assert.equal(health.ok, false)
   const models = await fetch(`${base}/v1/models`).then((r) => r.json())
-  assert.ok(models.data.some((m) => m.id === 'deepseek-v4-1-flash-1017'))
+  assert.ok(models.data.some((m) => m.id === 'deepseek-v4-1-flash-1214'))
   const invalid = await fetch(`${base}/v1/images/generations`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
   assert.equal(invalid.status, 400)
 })

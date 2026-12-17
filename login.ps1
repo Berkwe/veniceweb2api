@@ -1,6 +1,6 @@
 # Windows manual sign-in. Secrets travel over stdin, never command-line arguments.
 [CmdletBinding()]
-param()
+param([switch]$NoSync)
 $ErrorActionPreference = 'Stop'
 
 if (-not (Get-Command node -CommandType Application -ErrorAction SilentlyContinue)) {
@@ -20,8 +20,10 @@ try {
     $userAgent = Read-Host 'Paste the browser User-Agent (leave blank to skip and use the default)'
     if ([string]::IsNullOrWhiteSpace($userAgent)) { $userAgent = $defaultUserAgent }
     $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+    $loginArgs = @((Join-Path $PSScriptRoot 'src/login.mjs'), '--stdin')
+    if ($NoSync) { $loginArgs += '--no-sync' }
     @{ cookie = $cookie; userAgent = $userAgent } | ConvertTo-Json -Compress |
-        & node (Join-Path $PSScriptRoot 'src/login.mjs') --stdin
+        & node @loginArgs
     if ($LASTEXITCODE -ne 0) { throw 'Sign-in failed. Copy a fresh cookie from the signed-in browser and retry.' }
 } finally {
     $OutputEncoding = $previousEncoding

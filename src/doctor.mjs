@@ -4,13 +4,15 @@
  *
  *   node src/doctor.mjs          # checks
  *   node src/doctor.mjs --fix    # also (re)generate the OpenCode provider entry
+ *   node src/doctor.mjs --local  # check this machine even with a remote provider
+ *   node src/doctor.mjs --probe-remote  # request the configured model list
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { host, port, providerID, sessionFile, transport } from './lib/config.mjs'
 import { curlTlsArgs, findCurl } from './lib/curl.mjs'
 import { MODELS } from './lib/models.mjs'
 import { log, warn } from './lib/log.mjs'
-import { configPaths, parseConfig } from './lib/opencode-config.mjs'
+import { configPaths, configuredEndpoint, parseConfig } from './lib/opencode-config.mjs'
 
 const args = process.argv.slice(2)
 const results = []
@@ -19,10 +21,7 @@ const check = (ok, label, detail = '') => {
   log(`${ok ? ' ok ' : 'FAIL'}  ${label}${detail ? ` - ${detail}` : ''}`)
 }
 
-async function main() {
-  const major = Number(process.versions.node.split('.')[0])
-  check(major >= 22, `node version ${process.versions.node}`, major >= 22 ? '' : 'node 22+ is required')
-
+async function checkLocal() {
   const curl = findCurl()
   check(
     transport === 'fetch' ? true : !!curl,
@@ -53,27 +52,66 @@ async function main() {
   try {
     const response = await fetch(`http://${host}:${port}/health`, { signal: AbortSignal.timeout(3000) })
     const body = await response.json()
-    check(response.ok && body.ok, `proxy on ${host}:${port}`, body.account ? `signed in as ${body.account}` : 'no account')
+    check(response.ok && body.provider === providerID, `proxy on ${host}:${port}`, `health HTTP ${response.status}`)
+    const last = body.lastChat
+    if (last) {
+      check(last.status === 200, 'last chat', `HTTP ${last.status} (${last.stage}) at ${last.at}`)
+      if (last.status === 403) log(' info  Upstream access denied. Check web access with Venice. Local provider sync cannot resolve this.')
+    } else {
+      log(' info  No recent chat result available. Model access is unverified.')
+    }
+    if (!body.ok && (!last || last.status === 200)) check(false, 'proxy readiness', 'Check the running proxy configuration.')
   } catch (error) {
     check(false, `proxy on ${host}:${port}`, `not reachable (${error.message}); start it or install the service`)
   }
 
-  let configured
+}
+
+async function checkRemote(endpoint) {
+  // A project config can point at a different service. Only contact that
+  // service on explicit request and never send local session details.
+  log(' info  Custom endpoint configured. Use --local on the proxy host for session checks.')
+  if (!args.includes('--probe-remote')) {
+    log(' info  Remote availability unverified. Use --probe-remote to request the model list.')
+    return
+  }
+  try {
+    const response = await fetch(endpoint.replace(/\/+$/, '') + '/models', {
+      redirect: 'error', signal: AbortSignal.timeout(5000),
+    })
+    const models = response.ok ? (await response.json()).data : null
+    if (!response.ok) await response.body?.cancel()
+    check(Array.isArray(models) && models.length > 0, 'remote model list', 'HTTP ' + response.status)
+  } catch {
+    check(false, 'remote model list', 'unreachable or invalid response')
+  }
+}
+
+async function main() {
+  const major = Number(process.versions.node.split('.')[0])
+  check(major >= 22, `node version ${process.versions.node}`, major >= 22 ? '' : 'node 22+ is required')
+
+  let configured, endpoint
   const files = configPaths()
   for (const file of files) {
     if (!existsSync(file)) continue
     const config = parseConfig(readFileSync(file, 'utf8'))
     configured = config.providers?.[providerID] ?? config.provider?.[providerID] ?? configured
+    if (config.providers?.[providerID]?.settings?.baseURL != null || config.provider?.[providerID]?.options?.baseURL != null) {
+      endpoint = configuredEndpoint(config, providerID)
+    }
   }
+  if (endpoint && !args.includes('--local')) await checkRemote(endpoint)
+  else await checkLocal()
   check(!!configured, `opencode provider "${providerID}" in ${files.join(', ')}`, configured ? `${Object.keys(configured.models ?? {}).length} models` : 'run the sync command')
 
   check(Object.keys(MODELS).length > 0, 'model catalogue')
 
   log('')
   const failed = results.filter((result) => !result.ok)
-  log(failed.length ? `${failed.length} check(s) failed` : 'all checks passed')
+  log(failed.length ? `${failed.length} check(s) failed` : 'all requested checks passed')
 
-  if (failed.length && args.includes('--fix')) {
+  if (failed.some(result => !['last chat', 'remote model list'].includes(result.label)) && args.includes('--fix')) {
     log('')
     const { spawnSync } = await import('node:child_process')
     const { fileURLToPath } = await import('node:url')

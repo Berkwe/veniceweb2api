@@ -24,6 +24,28 @@ export function configPaths(explicit, env = process.env, home = homedir()) {
   return files.length ? files : [path.join(root, 'opencode.json')]
 }
 
+// Validate before writing any of the global config files. Keep the original
+// spelling of saved endpoints, including any reverse-proxy path prefix.
+export function checkBaseURL(value) {
+  const invalid = () => new Error('Expected an absolute HTTP(S) base URL without credentials, a query or a fragment')
+  if (typeof value !== 'string' || !/^https?:\/\/[^/]/i.test(value) || /[\s\\?#]/.test(value)) throw invalid()
+  let url
+  try { url = new URL(value) } catch { throw invalid() }
+  if (!url.hostname || url.username || url.password || url.port === '0') throw invalid()
+  return url
+}
+
+export function configuredEndpoint(config, providerID) {
+  const saved = config.providers?.[providerID]?.settings?.baseURL ?? config.provider?.[providerID]?.options?.baseURL
+  if (!saved) return undefined
+  const url = checkBaseURL(saved)
+  const local = ['localhost', '[::1]'].includes(url.hostname) || /^127\./.test(url.hostname) && /^\d+(?:\.\d+){3}$/.test(url.hostname)
+  // Refresh the port of the installer-managed loopback endpoint. Preserve
+  // custom paths and HTTPS even if a reverse proxy runs on this machine.
+  if (local && url.protocol === 'http:' && /^\/(?:v1\/?)?$/.test(url.pathname)) return undefined
+  return saved
+}
+
 function stringEnd(text, start) {
   for (let i = start + 1; i < text.length; i++) {
     if (text[i] === '\\') i++

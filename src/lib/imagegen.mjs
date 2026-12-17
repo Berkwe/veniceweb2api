@@ -29,7 +29,7 @@ export class ImageRequestError extends Error {
 
 function pickModel(requested, models, fallback, kind) {
   if (requested == null || requested === '' || OPENAI_MODELS.has(requested)) return fallback
-  if (typeof requested === 'string' && models[requested]) return requested
+  if (typeof requested === 'string' && Object.hasOwn(models, requested)) return requested
   if (kind === 'edit' && IMAGE_MODELS[requested]) {
     throw new ImageRequestError(`${requested} generates images but cannot edit one. Edit models: ${Object.keys(EDIT_MODELS).join(', ')}`)
   }

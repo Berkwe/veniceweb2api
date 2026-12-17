@@ -202,6 +202,7 @@ async function main() {
     log(`signed in as ${email} (via ${source})`)
     log(`session file: ${sessionFile}`)
     warn('keep this file private: it contains a live session cookie.')
+    if (args.includes('--no-sync')) return
     const sync = spawnSync(process.execPath, [fileURLToPath(new URL('./sync.mjs', import.meta.url))], { stdio: 'inherit' })
     if (sync.error || sync.status !== 0) {
       warn('signed in, but OpenCode provider sync failed; run node src/sync.mjs to retry')
