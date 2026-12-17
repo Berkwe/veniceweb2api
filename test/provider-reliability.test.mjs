@@ -53,6 +53,23 @@ test('Flash 1214 checks the stopping condition on real results without overridin
   assert.doesNotMatch(reminder({ messages: [{ role: 'user', content: result }] }), /stopping condition/)
 })
 
+test('the Harness workspace reminder cannot displace the task in the final review', () => {
+  const user = text => ({ role: 'user', content: [{ type: 'text', text }] })
+  const review = (...messages) => buildJudgeRequest({ messages }, { status: 'done', content: 'ok' }, input.model)
+    .messages[0].content[0].text
+  const task = user('Return all values ' + '.'.repeat(5000) + ' and their sum')
+  const note = user('<system-reminder>\nThe following information describes your current session:\n\nCurrent working directory: ".".\n\nCurrent DSH file policy: workspace-write.\n</system-reminder>')
+  const result = { role: 'tool', content: 'done' }
+  const reviewed = review(user('stale'), task, note, result)
+  assert.match(reviewed, /USER REQUEST:\nReturn all values/)
+  assert.match(reviewed, /and their sum\n\n<system-reminder>/)
+  assert.match(reviewed, /Current DSH file policy/)
+  assert.doesNotMatch(reviewed, /stale/)
+  assert.ok(reviewed.length < 3150)
+  assert.doesNotMatch(review(task, user('Use the latest input'), result), /Return all values/)
+  assert.doesNotMatch(review(task, result, note, result), /Return all values/)
+})
+
 test('judge sees both the result header and the final line of a large log', () => {
   const body = { messages: [...input.messages, { role: 'tool', content: 'receipt=RC-34 ' + 'x'.repeat(9000) + ' exit=1' }] }
   const judge = buildJudgeRequest(body, { status: 'done', content: 'RC-34' }, input.model)

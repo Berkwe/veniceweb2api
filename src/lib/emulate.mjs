@@ -17,6 +17,7 @@ import { isDeepStrictEqual } from 'node:util'
 import { FLASH_41_MODEL_IDS, MODELS } from './models.mjs'
 import { readLenient } from './lenient-json.mjs'
 import { repairJsonControlChars } from './sanitize.mjs'
+import { formatToolDefinitions } from './tool-definitions.mjs'
 
 /**
  * Instruction appended to the system prompt. Small models obey a short, blunt
@@ -345,20 +346,33 @@ function judgeExcerpt(text, max) {
   return text.slice(0, head) + marker + text.slice(-(max - head - marker.length))
 }
 
-/**
- * Builds the judge's upstream request from the client's request and the reply.
- * The newest user message is the request; the newest tool outputs are the
- * evidence.
- */
+// Harness can append a separate workspace reminder as a user message.
+// The judge still needs the actual task. Keep the reminder as context at
+// the same privilege level and within the original request budget.
+function judgeTask(messages) {
+  const index = messages.findLastIndex(item => item.role === 'user')
+  const text = textOf(messages[index]?.content).trim()
+  if (index > 0 && messages[index - 1].role === 'user' &&
+      /^<system-reminder>\s+The following information describes your current session:\s/.test(text) &&
+      text.endsWith('</system-reminder>') && text.includes('Current DSH file policy:')) {
+    const task = textOf(messages[index - 1].content).trim()
+    if (task) {
+      const context = judgeExcerpt(text, 800)
+      return judgeExcerpt(task, 3000 - context.length - 2) + '\n\n' + context
+    }
+  }
+  return judgeExcerpt(text, 3000) || '(none)'
+}
+
+/** Builds the judge request from the task, latest tool outputs and reply. */
 export function buildJudgeRequest(body, message, model) {
   const messages = body.messages ?? []
-  const request = messages.findLast(item => item.role === 'user')
   const toolOutputs = messages.filter((item) => item.role === 'tool').slice(-2)
   const evidence = toolOutputs.length
     ? toolOutputs.map((item, index) => `[${index + 1}] ${judgeExcerpt(textOf(item.content), 1500)}`).join('\n\n')
     : '(none)'
   const text = [
-    `USER REQUEST:\n${judgeExcerpt(textOf(request?.content).trim(), 3000) || '(none)'}`,
+    `USER REQUEST:\n${judgeTask(messages)}`,
     `LATEST TOOL RESULTS (oldest first):\n${evidence}`,
     `AGENT REPLY (declared status: ${message.status ?? 'none'}):\n${judgeExcerpt((message.content ?? '').trim(), 3000) || '(empty)'}`,
   ].join('\n\n')
@@ -808,6 +822,7 @@ export function toVeniceRequest(body) {
     instructions.push('Use the complete input, including its beginning and end. Check the requested details against the source before answering.')
   }
 
+  let savedToolChars = 0
   let choice = body.tool_choice ?? 'auto'
   if (typeof choice === 'object') choice = choice.function?.name ?? 'auto'
 
@@ -819,8 +834,16 @@ export function toVeniceRequest(body) {
     const calling = runners.length
       ? `${runners.map((name) => `"${name}"`).join(', ')} ${runners.length === 1 ? 'runs' : 'run'} code. Call it by name and use the other tools inside its code (its description lists them, usually as \`tools.<name>\`). Nested tool names are NOT valid top-level tool_calls.`
       : 'These tools ARE called directly by name in tool_calls; they are not nested inside another tool.'
-    const definitions = JSON.stringify(tools.map(tool => tool.function))
     const directFlash = FLASH_41_MODEL_IDS.includes(body.model) && !runners.length && !images.length
+    let definitions
+    try {
+      const formatted = formatToolDefinitions(tools, { compact: directFlash, toolChoice: body.tool_choice })
+      definitions = formatted.definitions
+      savedToolChars = formatted.savedChars
+    } catch (error) {
+      if (error instanceof RangeError) throw new RequestError('Tool definitions are nested too deeply')
+      throw error
+    }
     const contract = compactRunner ? RUNNER_PROMPT : directFlash ? FLASH_TOOLS : TOOL_PROMPT
     const header = `${contract}\n${calling}`
     const serial = body.parallel_tool_calls === false ? '\nReturn at most one tool call per turn. Wait for the result before sending another.' : ''
@@ -852,6 +875,7 @@ export function toVeniceRequest(body) {
       ...reasoningMode(body),
     },
     shortenedResults: archived,
+    savedToolChars,
     toolNames: names,
     toolSchemas: new Map(tools.map((tool) => [tool.function.name, tool.function.parameters ?? {}])),
     emulatedTools: tools.length > 0,
