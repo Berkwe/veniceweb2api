@@ -1,5 +1,5 @@
 #!/bin/sh
-# opencode-venice-web installer
+# veniceweb2api installer
 #
 #   ./install.sh                 install, wire OpenCode, start the background service
 #   ./install.sh --default       ... and make the web model OpenCode's default
@@ -13,20 +13,20 @@
 #   ./install.sh --uninstall     remove code, service and the provider entry
 #   ./install.sh --uninstall --purge   ... and delete the stored session
 #
-#   curl -fsSL https://raw.githubusercontent.com/Berkwe/opencode-venice-web/main/install.sh | sh -s -- --default
+#   curl -fsSL https://raw.githubusercontent.com/Berkwe/veniceweb2api/main/install.sh | sh -s -- --default
 #
 # Environment:
-#   VENICE_WEB_INSTALL_DIR  where the code is copied   (default ~/.local/share/opencode-venice-web)
+#   VENICE_WEB_INSTALL_DIR  where the code is copied   (default ~/.local/share/veniceweb2api)
 #   VENICE_WEB_CONFIG_DIR   where the session lives    (default ~/.config/opencode/venice-web)
 #   VENICE_WEB_PORT         proxy port                 (default 3456)
 #   OPENCODE_CONFIG         opencode.json to patch     (default ~/.config/opencode/opencode.json)
 set -eu
 
-REPO_URL="https://github.com/Berkwe/opencode-venice-web.git"
+REPO_URL="https://github.com/Berkwe/veniceweb2api.git"
 LABEL="ai.opencode.venice-web"
 
 XDG_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"
-INSTALL_DIR="${VENICE_WEB_INSTALL_DIR:-$HOME/.local/share/opencode-venice-web}"
+INSTALL_DIR="${VENICE_WEB_INSTALL_DIR:-$HOME/.local/share/veniceweb2api}"
 CONFIG_DIR="${VENICE_WEB_CONFIG_DIR:-$XDG_CONFIG/opencode/venice-web}"
 PLUGIN_DIR="$XDG_CONFIG/opencode/plugins"
 

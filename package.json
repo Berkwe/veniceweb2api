@@ -1,8 +1,9 @@
 {
-  "name": "opencode-venice-web",
+  "name": "veniceweb2api",
   "version": "0.1.5",
-  "description": "Turn your venice.ai web subscription into a local OpenAI-compatible endpoint, so OpenCode (and any other agent) can use the unlimited web models without spending API credits.",
+  "description": "Turn your venice.ai web subscription into a local or LAN OpenAI-compatible API endpoint for OpenCode, Agora, and any OpenAI-compatible client.",
   "keywords": [
+    "veniceweb2api",
     "opencode",
     "opencode-plugin",
     "venice",
@@ -17,6 +18,7 @@
     "node": ">=22"
   },
   "bin": {
+    "veniceweb2api": "./src/proxy.mjs",
     "venice-web": "./src/proxy.mjs",
     "venice-web-login": "./src/login.mjs",
     "venice-web-sync": "./src/sync.mjs",
@@ -53,6 +55,6 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/Berkwe/opencode-venice-web.git"
+    "url": "https://github.com/Berkwe/veniceweb2api.git"
   }
 }
