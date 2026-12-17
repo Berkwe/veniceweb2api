@@ -293,3 +293,125 @@ test('recovery respects a rate limit without spending another attempt', async ()
   })), /429/)
   assert.equal(attempts, 1)
 })
+
+const afterTool = { ...body, messages: [
+  ...body.messages, { role: 'tool', content: 'exit 1, missing file', tool_call_id: 'id' },
+] }
+const final = (content, status = 'done') => JSON.stringify({ content, status, tool_calls: [] })
+const wrong = final('The file was read.')
+const corrected = final('Reading failed because the file was missing.')
+
+async function recovery(start, replies, { task = afterTool, verdicts = [], classic = false } = {}) {
+  const mapping = { ...toVeniceRequest(task), classic, stats: {} }
+  const wire = raw => classic
+    ? new Response(JSON.stringify({ kind: 'content', content: raw }) + '\n')
+    : response(text(raw))
+  const requests = []
+  const judged = []
+  const chunks = await drain(openaiChunks(task, mapping, wire(start).body, undefined, trace, {
+    judge: async (_, message) => {
+      judged.push(message.content)
+      return { verdict: verdicts[judged.length - 1] ?? 'finished' }
+    },
+    chat: async request => {
+      const next = replies[requests.length]
+      requests.push(request)
+      if (next instanceof Error) throw next
+      return typeof next === 'string' ? wire(next) : next
+    },
+  }))
+  return {
+    content: chunks.map(part => part.choices[0].delta.content ?? '').join(''),
+    tools: calls(chunks), requests, judged, stats: mapping.stats,
+  }
+}
+
+for (const classic of [false, true]) {
+  test('an accepted final envelope supersedes a nonempty continue without a call, classic=' + classic, async () => {
+    const task = { ...afterTool, model: classic ? 'deepseek-v4-1-flash-1214' : DEFAULT_MODEL }
+    const r = await recovery(final('I will check.', 'continue'), [corrected], { task, classic })
+    assert.equal(r.content, JSON.parse(corrected).content)
+    assert.deepEqual(r.judged, [r.content])
+    assert.equal(r.stats.retries, 1)
+    assert.equal(r.stats.recoveryFailed, undefined)
+  })
+
+  test('an honest failure report may replace a success claim and receives its own review, classic=' + classic, async () => {
+    const task = { ...afterTool, model: classic ? 'deepseek-v4-1-flash-1214' : DEFAULT_MODEL }
+    const r = await recovery(wrong, [corrected], { task, classic, verdicts: ['ignored_failure', 'finished'] })
+    assert.equal(r.content, JSON.parse(corrected).content)
+    assert.deepEqual(r.judged, [JSON.parse(wrong).content, r.content])
+    assert.equal(r.requests.length, 1)
+  })
+}
+
+test('a valid question fixes a missing status on the first turn without extra retries', async () => {
+  const r = await recovery('{"content":"Working","tool_calls":[]}', [final('Which file?', 'ask')], { task: body })
+  assert.equal(r.content, 'Which file?')
+  assert.deepEqual(r.judged, [])
+  assert.equal(r.stats.retries, 1)
+})
+
+test('a forced call still takes priority over an otherwise valid final answer', async () => {
+  const task = { ...body, tool_choice: 'required' }
+  const r = await recovery(final('Working', 'continue'), [corrected, toolReply], { task })
+  assert.equal(r.requests.length, 2)
+  assert.equal(r.tools.length, 1)
+  assert.equal(r.tools[0].function.name, 'read')
+})
+
+test('a stopped-early verdict still requests action, not an arbitrary replacement answer', async () => {
+  const r = await recovery(wrong, [corrected], { verdicts: ['stopped_early'] })
+  assert.equal(r.content, JSON.parse(wrong).content)
+  assert.equal(r.judged.length, 1)
+  assert.equal(r.requests.length, 1)
+})
+
+for (const candidate of [
+  final('Another promise', 'continue'), final(''), 'prose',
+  envelope([{ name: 'read', arguments: {} }], 'No file.'),
+]) {
+  test('a defective correction cannot replace an existing answer: ' + candidate.slice(0, 40), async () => {
+    const r = await recovery(wrong, [candidate], { verdicts: ['ignored_failure'] })
+    assert.equal(r.content, JSON.parse(wrong).content)
+    assert.equal(r.tools.length, 0)
+    assert.equal(r.judged.length, 1)
+    assert.equal(r.requests.length, 1)
+  })
+}
+
+for (const failure of ['network', 503]) {
+  const transient = () => failure === 'network' ? new Error('connection reset') : new Response(null, { status: failure })
+  test('a temporary judge correction failure reuses its prompt, saving review for the new answer: ' + failure, async () => {
+    const r = await recovery(wrong, [transient(), corrected], { verdicts: ['missing_result', 'finished'] })
+    assert.equal(r.content, JSON.parse(corrected).content)
+    assert.deepEqual(r.judged, [JSON.parse(wrong).content, r.content])
+    assert.equal(r.requests.length, 2)
+    assert.deepEqual(r.requests[1], r.requests[0])
+  })
+  test('a second temporary interruption exhausts the repeat without another judge: ' + failure, async () => {
+    const r = await recovery(wrong, [transient(), transient()], { verdicts: ['missing_result'] })
+    assert.equal(r.content, JSON.parse(wrong).content)
+    assert.equal(r.judged.length, 1)
+    assert.equal(r.requests.length, 2)
+  })
+}
+
+test('a native tool loop and transport error share a single correction repeat', async () => {
+  const loop = () => response([native(), ...text(wrong)])
+  const interrupted = () => new Error('connection reset')
+  for (const replies of [[loop(), interrupted()], [interrupted(), loop()]]) {
+    const r = await recovery(wrong, replies, { verdicts: ['ignored_failure'] })
+    assert.equal(r.content, JSON.parse(wrong).content)
+    assert.equal(r.requests.length, 2)
+    assert.equal(r.judged.length, 1)
+    assert.equal(r.tools.length, 0)
+  }
+})
+
+test('a judge correction still propagates rate limits, permission errors, and timeouts', async () => {
+  const options = { verdicts: ['ignored_failure'] }
+  await assert.rejects(recovery(wrong, [new Response(null, { status: 429 })], options), /429/)
+  await assert.rejects(recovery(wrong, [new Response(null, { status: 403 })], options), { upstreamStatus: 403 })
+  await assert.rejects(recovery(wrong, [new DOMException('timeout', 'TimeoutError')], options), { name: 'TimeoutError' })
+})

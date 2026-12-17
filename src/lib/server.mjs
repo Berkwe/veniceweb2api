@@ -482,6 +482,10 @@ export async function* openaiChunks(body, mapping, upstreamBody, signal, trace =
     }
     message = read(state.text, state)
     const last = body.messages?.findLast(item => item.role !== 'system' && item.role !== 'developer')
+    const assess = candidate => shouldRetry({
+      message: candidate, lastRole: last?.role, available, required,
+      acceptDone: (body.tool_choice ?? 'auto') === 'auto',
+    })
     let judged = 0
     let formatRetries = 0
     let pendingCorrection
@@ -499,14 +503,10 @@ export async function* openaiChunks(body, mapping, upstreamBody, signal, trace =
     // (a made-up "the tools all returned Tool not found", 2026-11-05).
     for (;;) {
       signal?.throwIfAborted()
-      // One repeat of an interrupted judge correction can reuse its verdict.
-      // Never ask the judge about an identical answer just because Venice
-      // attempted a native tool. The second interruption exhausts this repeat.
-      const repeating = !!pendingCorrection
-      let decision = pendingCorrection ?? shouldRetry({
-        message, lastRole: last?.role, available, required,
-        acceptDone: (body.tool_choice ?? 'auto') === 'auto',
-      })
+      // Reuse a verdict once after a native loop or transport interruption.
+      // Save the next judge call for a genuinely different reply.
+      const repeating = pendingCorrection
+      let decision = repeating?.decision ?? assess(message)
       pendingCorrection = undefined
       if (nativeLoopRetry && decision.retry && !decision.reason.startsWith('judge:')) {
         // Both facts matter: the external tools exist, and the reply that was
@@ -532,12 +532,15 @@ export async function* openaiChunks(body, mapping, upstreamBody, signal, trace =
         decision = judgeDecision(verdict?.verdict)
       }
       if (!decision.retry) break
-      if (!decision.reason.startsWith('judge:') && formatRetries++ >= 2) break
+      const correction = decision.reason.startsWith('judge:')
+      if (!correction && formatRetries++ >= 2) break
 
       log(`  ~ ${decision.reason}, retrying...`)
       try {
         // the retry resends the same image parts, so their bytes go along again
-        recoveryRequest = withRetryReminder(recoveryRequest, repeating ? NATIVE_CALL_REMINDER : decision.reminder)
+        if (!repeating || repeating.nativeLoop) {
+          recoveryRequest = withRetryReminder(recoveryRequest, repeating ? NATIVE_CALL_REMINDER : decision.reminder)
+        }
         // Spend the last format attempt on classic only if the entire prompt
         // fits the measured window. Keep agent-only features for other turns.
         const window = MODELS[body.model]?.classicWindow
@@ -558,7 +561,7 @@ export async function* openaiChunks(body, mapping, upstreamBody, signal, trace =
           if ([402, 403].includes(retryResponse.status)) {
             throw Object.assign(new Error('Upstream access denied'), { upstreamStatus: retryResponse.status })
           }
-          if (retryResponse.status >= 500) continue
+          if (retryResponse.status >= 500) throw new Error('Retry returned HTTP ' + retryResponse.status)
           break
         }
         // Recovery always has a finite loop guard, including the last retry.
@@ -566,21 +569,28 @@ export async function* openaiChunks(body, mapping, upstreamBody, signal, trace =
           stopServerLoop: true, signal,
         })
         const retryMessage = read(retryState.text, retryState)
-        if (decision.reason.startsWith('judge:') && retryState.terminal &&
+        if (correction && retryState.terminal &&
             !retryMessage.tool_calls && !retryMessage.serverLoop &&
             retryMessage.status === message.status && retryMessage.content === message.content) {
           log('  ~ correction repeated the same answer, stopping')
           break
         }
-        if (retryState.terminal && (!state.terminal || preferAnswer(retryMessage, message, { replaceAnswer: decision.replaceAnswer }))) {
+        // A genuine format fix wins even when both envelopes contain text.
+        // A judge correction must itself be usable, and may replace a final
+        // answer only when the verdict permits it or it supplies valid tools.
+        const usable = retryState.terminal && !assess(retryMessage).retry
+        const improved = correction
+          ? usable && preferAnswer(retryMessage, message, { replaceAnswer: decision.replaceAnswer })
+          : usable || !state.terminal || preferAnswer(retryMessage, message)
+        if (retryState.terminal && improved) {
           state = retryState
           message = retryMessage
           log('  ~ retry improved the reply')
         } else {
           log('  ~ retry did not improve the reply, keeping the first')
-          if (decision.reason.startsWith('judge:')) {
+          if (correction) {
             if (!retryMessage.serverLoop || retryMessage.incomplete || repeating) break
-            pendingCorrection = decision
+            pendingCorrection = { decision, nativeLoop: true }
             continue
           }
           if (retryMessage.serverLoop && !retryMessage.incomplete) nativeLoopRetry = true
@@ -588,8 +598,13 @@ export async function* openaiChunks(body, mapping, upstreamBody, signal, trace =
       } catch (error) {
         warn('  ~ retry failed:', error.message)
         if (error.stage === 'model_availability') break
-        if (signal?.aborted || error.upstreamStatus || isRateLimit(error.message) || error.name === 'TimeoutError') throw error
+        if (signal?.aborted || error instanceof SignInError || error.upstreamStatus ||
+            isRateLimit(error.message) || error.name === 'TimeoutError') throw error
         // A transient failure must not discard the remaining bounded budget.
+        if (correction) {
+          if (repeating) break
+          pendingCorrection = { decision }
+        }
         continue
       }
     }

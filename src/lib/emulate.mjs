@@ -415,7 +415,8 @@ export function parseJudgeVerdict(text) {
 export function judgeDecision(verdict) {
   if (verdict === 'stopped_early') return { retry: true, reason: 'judge: stopped early', reminder: CONTINUE_REMINDER }
   if (verdict === 'ignored_failure') {
-    return { retry: true, reason: 'judge: ignored a failed tool output', reminder: FAILURE_RETRY_REMINDER }
+    // An accurate report of the failure can itself resolve the request.
+    return { retry: true, reason: 'judge: ignored a failed tool output', reminder: FAILURE_RETRY_REMINDER, replaceAnswer: true }
   }
   // the retry is another final answer, so it has to be allowed to replace the first
   if (verdict === 'missing_result') {
