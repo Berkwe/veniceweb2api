@@ -1,6 +1,26 @@
 # Changelog
 
-## Unreleased
+## 0.1.5 - 2026-12-18
+
+- **DeepSeek V4.1 Flash.** Use `deepseek-v4-1-flash-1214` or
+  `deepseek-v4-1-flash-uncensored`. The two models use the inference response
+  directly for access decisions. The retired 1017 ID returns a migration hint.
+  Run `node src/sync.mjs` to refresh an existing OpenCode model list.
+- **Bounded requests.** Chat and image requests share eight slots by default.
+  Overload returns 503 with a short retry delay. The chat header deadline is
+  60 seconds. Both settings are configurable. Explicit 429 delays apply per
+  chat model and reset on reload. Concurrent requests share session preparation.
+- **Streaming and tools.** Fragmented streams and consecutive tool results use
+  less processing time. JSON repair preserves commas inside string arguments.
+  A user data object with only a name cannot trigger a tool. Corrected replies
+  can replace a premature stop or a misleading report of successful execution.
+  The judge keeps the original task when Harness adds a workspace reminder.
+- **Diagnostics.** `/health` includes capacity counters. Request summaries
+  report header timeouts and the reduction in large Flash tool definitions.
+  See the [release checks](docs/SPEED-2026-12-18.md) and
+  [deferred work](docs/HEDEFLER.md).
+
+### Changes since 0.1.4
 
 - **Code Mode tool names.** A session whose only tool is `run_code` no longer
   loses the whole turn when the model promotes nested names (`pwsh`, `read`,
@@ -22,7 +42,7 @@
   `--menu` offers token/browser sign-in. Interactive CLI runs show the menu,
   while `--guided` retains direct browser sign-in. Token refresh keeps the
   stored User-Agent unless explicitly overridden. Windows PowerShell sign-in,
-  private-file ACLs, automatic provider sync and all 30 chat models are retained.
+  private-file ACLs and automatic provider sync are retained.
 
 - **OpenCode V2 provider registration.** Sync now writes native `providers`,
   `package`, `settings` and model `capabilities`, with only chat models in the

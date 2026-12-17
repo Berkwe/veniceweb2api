@@ -12,7 +12,7 @@ tail -40 ~/.config/opencode/venice-web/proxy.log
 `doctor` checks node, the session file, the running proxy and the OpenCode provider. The log line for every request looks like this - if you see `->` but no `<-`, the upstream call is failing:
 
 ```
-2026-01-01T00:00:00.000Z -> deepseek-v4-1-flash-free • 4 msgs • 11 tools [edit,glob,…] • stream=true
+2026-12-17T00:00:00.000Z -> deepseek-v4-1-flash-1214 • 4 msgs • 11 tools [edit,glob,…] • stream=true
 2026-01-01T00:00:02.000Z   <- tools: read({"path":"a.txt"})
 ```
 
@@ -27,17 +27,19 @@ Symptom: the model says things like *"the tools are not available / Tool not fou
 3. If the raw text *is* an envelope and still does not parse, you found a parser bug: the envelope scanner lives in `src/lib/emulate.mjs` (`extractEnvelopes`), with tests in `test/emulate.test.mjs`.
 4. If the raw text is prose, the model is not following the contract: switch models (`venice-web/qwen-3-8-27b` and `venice-web/zai-org-glm-5.2` are the most obedient in testing) or tighten `TOOL_PROMPT`.
 
-## `401` / "refresh the cookies" / Cloudflare challenge
+## Chat request failures
 
-The session cookie is stale, was rotated by a fresh browser login, or Cloudflare decided to challenge your IP.
+Match the response header `x-request-id` to the log entry with the same `req` value. Look for `request failed stage=...` before the HTTP completion line. A successful model listing only confirms local availability. The local `/health` endpoint reports the latest observed chat outcome in `lastChat`, including its timestamp. Before the first request it is null. A failed chat sets `ok` to false until a subsequent chat succeeds. Checking health does not contact the model.
 
-```sh
-node src/login.mjs           # sign in again in the window that opens
-launchctl kickstart -k gui/$(id -u)/ai.opencode.venice-web   # macOS: restart the service
-systemctl --user restart ai.opencode.venice-web               # Linux
-```
+| Status or stage | Meaning and next step |
+| --- | --- |
+| 401 | The session is unavailable or authentication was rejected. Check sign-in on the proxy host. |
+| 403 with `challenge` | The upstream service explicitly requested interactive verification. Open Venice in a browser and follow its instructions. |
+| 403 with `access_denied` | The service returned an HTML denial without an explicit challenge header. Check normal browser access. Contact the provider if the denial persists. |
+| 429 | Rate limited. Allow time before making another request. |
+| 502, 503, 504 | Check the named upstream service or connection. A temporary failure can occur with a valid account. |
 
-If the message says `(fetch)`, the request went through Node's own HTTP client, which Cloudflare blocks on the inference route. Install `curl` (or point `VENICE_WEB_CURL` at one) and leave `VENICE_WEB_TRANSPORT` unset. If it says `(curl)` and fresh cookies do not help, read `docs/PROTOCOL.md` §1: Venice may have changed what its Cloudflare rule looks at. On Linux the proxy already asks an OpenSSL curl for TLS 1.3 only, which is what gets it past the rule today; if that stops working, try `VENICE_WEB_CURL_TLS_ARGS="--tls-max 1.2"` (also measured to pass) and restart the proxy.
+The `identity` and `token` stages identify failures during sign-in preparation. The `inference` stage identifies a rejected model request. A dropped tool call with `valid_calls=1` means one other call passed validation. Only the client can confirm its execution.
 
 `curl exited with code 26` ("error encountered when reading a file") on Linux means an old copy of the proxy that passed headers over `/dev/fd/3`; update it.
 
@@ -105,6 +107,23 @@ systemctl --user restart ai.opencode.venice-web
 journalctl --user -u ai.opencode.venice-web -f
 ```
 
+## Tracking slow or missing tool calls
+
+Run `node scripts/report-requests.mjs 1000` from the checkout. The Windows launcher writes structured diagnostics by default. Other launchers can enable them with `VENICE_WEB_DIAGNOSTICS=1`. Add `--json` to include all counters. The summary uses the last 1,000 valid entries across the current log and its rotated copy.
+
+| Observation | Interpretation |
+| --- | --- |
+| High `mappedMs` | Time from request arrival through reading and translating the body. Check the size of the history. |
+| High `headersMs` | Includes local preparation, any catalogue lookup and the upstream wait. Both DeepSeek V4.1 Flash models skip the catalogue lookup. |
+| Early `firstReasoningMs`, late `firstTextMs` | Thinking started before answer text arrived. A model can also omit reasoning deltas. |
+| Late `firstVisibleMs` | Tool responses are buffered until the proxy can check them. For non-streaming requests this measures when the complete answer is ready. |
+| High `judgeMs` | Time spent checking answers after a tool result, summed per request that used the judge. |
+| `dropped` or `repaired` | Counts individual calls over all attempts. A dropped call may be recovered by a retry or have a valid parallel sibling. |
+| `recoveryFailed` | Requests with unresolved formatting, tool or loop problems. A normal HTTP status alone cannot establish task correctness. |
+| `model_availability` with 403 | The live catalogue did not confirm free access for a model that uses the preflight. Both DeepSeek V4.1 Flash models now use the provider response directly. The JSON report groups these cases by `credits_required`, `inactive`, `not_listed` or `unknown`. |
+
+Timing columns use successful requests with the corresponding measurement. Times are in milliseconds. Diagnostic lines omit prompts, tool arguments and replies. Keep raw debug and console logs private.
+
 ## A turn produces no output and the session looks frozen
 
 Symptom: the assistant message ends with nothing in it (`content: []`, `finish: stop`,
@@ -121,8 +140,9 @@ The proxy handles it (0 blank turns over a 24-turn reproduction):
   empty (`empty reply, retrying...` in the log),
 * a retry may only replace the first answer when it is actually better
   (`preferAnswer`), so a blank retry cannot overwrite a good reply,
-* if everything is blank, the raw text is used and then an `(empty reply)` marker,
-  so the turn is never invisible.
+* if every attempt is blank, the proxy reports a 502 error.
+
+While waiting for headers or data, streaming requests receive a keepalive every 15 seconds. Once a stream has started, a late failure arrives as an SSE error with a status and no `[DONE]` marker. Look for that event even when the initial HTTP status was 200.
 
 If you still see it, check the log for the reason and open an issue with the raw
 reply (`VENICE_WEB_DEBUG=1`, then `debug.log`).
@@ -170,10 +190,11 @@ is `missing_result`, retried with a reminder to state the results:
   ~ retry improved the reply
 ```
 
-`VENICE_WEB_JUDGE_MODEL` picks the judge model (default `qwen3-5-35b-a3b`),
-`VENICE_WEB_JUDGE=0` turns it off. A judge that fails or times out never blocks a
-reply. If the session still stops, ask for the next step explicitly and open an
-issue with the raw reply (`VENICE_WEB_DEBUG=1`, then `debug.log`).
+DeepSeek V4.1 Flash variants check their own replies by default. Other chat
+models use `qwen3-5-35b-a3b` for that step. Set `VENICE_WEB_JUDGE_MODEL` to
+override the choice or `VENICE_WEB_JUDGE=0` to turn it off. A judge failure or
+timeout keeps the original reply. When reporting a problem, share a redacted
+example and the timing counters.
 
 ## Raw JSON or `｜DSML｜` tags in an answer, or `Invalid arguments for tool`
 

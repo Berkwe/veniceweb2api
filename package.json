@@ -1,6 +1,6 @@
 {
   "name": "opencode-venice-web",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Turn your venice.ai web subscription into a local OpenAI-compatible endpoint, so OpenCode (and any other agent) can use the unlimited web models without spending API credits.",
   "keywords": [
     "opencode",
@@ -25,9 +25,18 @@
   "files": [
     "src",
     "docs",
+    "CHANGELOG.md",
     "packaging",
+    "scripts",
+    "test/smoke.mjs",
     "README.md",
     "CLAUDE.md",
+    "install.sh",
+    "install.fish",
+    "local_start.sh",
+    "local_start.fish",
+    "lan_start.sh",
+    "lan_start.fish",
     "install.ps1",
     "login.ps1",
     "start.ps1",

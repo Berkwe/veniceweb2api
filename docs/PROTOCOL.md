@@ -8,6 +8,8 @@ Everything here was reverse engineered from live venice.ai web traffic. These en
 
 ## 1. Authentication
 
+Session reloads invalidate pending preparation. An older response cannot overwrite a newer session. Concurrent calls share a single pending refresh, catalogue lookup, or attestation per loaded session. A caller that disconnects stops waiting while other callers can continue. Successful attestations keep their normal lifetime. No generation or past catalogue answer is shared.
+
 ```
 browser cookie jar                     your machine                Venice
 ──────────────────                     ────────────                ──────
@@ -54,6 +56,14 @@ Session discovery (`GET /v1/client`) yields the active session id and account. I
 
 ## 2. Inference request
 
+The HTTP server admits eight concurrent chat or image requests by default. Each request counts once, including a request for multiple images. A full server immediately returns HTTP 503 with `Retry-After: 1`. The health, model list and reload endpoints remain available. Health exposes `admission.active`, `admission.limit` and `admission.rejected`. Set `VENICE_WEB_MAX_CONCURRENT=0` to remove this limit.
+
+Each chat attempt has a separate 60-second preparation and header deadline. `VENICE_WEB_HEADERS_TIMEOUT_MS=0` disables it. Receipt of headers ends that timer. The stream retains its own idle and overall deadlines. Heartbeats never count as provider progress. A timeout ends the attempt without replaying it. A committed SSE stream receives an error event with status 504 and no success marker.
+
+When the provider returns HTTP 429 with an explicit positive `Retry-After` delay or HTTP date, this server pauses chat calls for that model until the indicated time, capped at 24 hours. Preparation, recovery and judge requests share the same state. The original response keeps the provider's value. Requests arriving during the pause get 429 and the remaining whole seconds rounded up. Missing or invalid delays do not create a pause. Reload starts a new session and clears this state.
+
+These safeguards and the schema traversal below draw on [FreeDeepseekAPI at 648e708](https://github.com/ForgetMeAI/FreeDeepseekAPI/blob/648e708498bfae54cce085015fe5cf6e3e02b414/server.js). This implementation uses Venice's existing transport, routes and session.
+
 ```
 POST https://outerface.venice.ai/api/inference/chat/agents/ad-hoc
 authorization: Bearer <session JWT>
@@ -69,7 +79,7 @@ Body (responses-API flavoured, not chat-completions):
 
 ```jsonc
 {
-  "modelId": "deepseek-v4-1-flash-free",
+  "modelId": "deepseek-v4-1-flash-1214",
   "systemPrompt": { "instructions": "…all system messages joined…" },
   "messages": [
     { "id": "<uuid>", "type": "message", "status": "completed", "role": "user",
@@ -129,6 +139,8 @@ The multi-item stream (`agent-node:llm:0`, `llm:1`, …) is the *server's own* a
 
 ## 4. Why tools are emulated
 
+On Flash V4.1 automatic direct tool calls without images, a serialized tool list larger than 32,768 characters can omit schema comments and mechanically repeated field titles in the prompt. Descriptions, examples, instance data and validation constraints stay intact. The original schema still validates every returned call. Forced selections, Code Mode runners and small tool lists use the original definitions. Diagnostics record `savedToolChars` when this saves space.
+
 Two facts make this necessary:
 
 1. `POST …/agents/ad-hoc` rejects OpenAI `tools`:
@@ -177,6 +189,11 @@ Additional hardening in `extractEnvelopes()`:
 
 ### 4.6 Structural JSON repair
 
+Trailing commas are removed only outside quoted JSON strings. A code argument
+such as `"items = [1, ]"` survives repair unchanged. A plain object with just
+a `name` field remains data. A bare call needs explicit arguments or a
+recognized call wrapper. Every recovered call still goes through schema checks.
+
 Measured on every reply of 2026-11-04 (9 sessions, ~190 requests): 13 replies showed envelope JSON to the user, and 4 of them lost a tool call outright. The slips are structural, not textual:
 
 | Shape (fixture in `test/fixtures/real-replies.mjs`) | Before | After |
@@ -192,16 +209,33 @@ Measured on every reply of 2026-11-04 (9 sessions, ~190 requests): 13 replies sh
 
 ### 4.7 Deciding whether a turn may end
 
+DeepSeek Harness headless can append a separate workspace reminder as a user message. The judge receives both the preceding task and that reminder within its existing 3,000-character request budget. Normal consecutive user messages keep the latest-request rule.
+
+A structurally valid retry can replace a `continue` response that contained
+prose but no tool call. A correction for `ignored_failure` or `missing_result`
+can replace an existing answer if the new response is usable. A transient
+transport failure or a native loop allows one additional correction using the
+same verdict. The second judge call is reserved for a changed answer. An
+identical correction ends the loop.
+
+With automatic tool choice, a nonempty valid `done` reply immediately following a user turn completes on the first pass. After a tool result, the judge receives both ends of long outputs within the same character budget. Repeating an identical correction ends the correction loop. Required or named tool calls must still be satisfied. The provider checks the full batch before dispatch when `parallel_tool_calls` is false.
+
+The stream reader rejects malformed data and invalid UTF-8. A classic reply can end without an explicit completion event. If the last string is cut short or the parser reaches EOF inside an unfinished call, the proxy requests a fresh reply within the existing recovery budget. It still tolerates missing outer delimiters after an otherwise complete call. Repeated identical actions in separate echoed envelopes are merged. Repeated entries within one array are preserved.
+
 The hardest failure is the model ending its turn halfway: it writes what it is about to do ("Testi çalıştırıp sonucu bildiriyorum.", "Devam ediyorum.", a "Remaining:" list) with no tool call. The first fix matched Turkish and English words; on the labelled set below it caught **0 of 13** real early stops and could never work for other languages, so it was removed. Two structural layers replace it:
 
 1. **`status` in the envelope.** `continue` without a tool call is retried at once. The model writes the field reliably only when its history has it too, so re-serialised assistant turns carry `continue` (calls) or `done` (no calls): `8/15 → 15/15` replies with a status.
 2. **The judge.** Any other reply without tool calls after a tool result (`done`, `ask`, or no status) is shown to a second model with the user's request, the last two tool outputs and the reply, and it answers `finished`, `needs_user`, `stopped_early`, `ignored_failure` or `missing_result`. The last three trigger a retry with `CONTINUE_REMINDER` / `FAILURE_RETRY_REMINDER` / `RESULT_REMINDER`. A judge failure or timeout keeps the reply. The same check replaces the old English failure-word list ("not found", "failed", …).
 
-Judge measurement: 29 labelled turn endings from real sessions (13 early stops, 16 correct endings; 6 of them translated into German, Japanese and Spanish), reasoning disabled:
+For the two V4.1 Flash variants the default judge is the requested model. The shorter verdict format gives precedence to evidence of a failed tool. An explicit `VENICE_WEB_JUDGE_MODEL` overrides this choice. The [stability report](STABILITY-2026-12-17.md) describes a separate 16-case synthetic evaluation.
+
+For Flash 1214 with automatic tool choice and direct functions, a short reminder after a tool result asks the model to check the user's stopping condition before choosing another call. This improves cases where a final value could be mistaken for a new argument. The proxy selects the reminder using the message role. User text that happens to contain a tool result envelope keeps the first-turn instructions. Required calls, code runners and images keep their existing format.
+
+The original judge evaluation used 29 labelled turn endings from real sessions, with 13 early stops, 16 correct endings and 6 translations into German, Japanese and Spanish. Reasoning was disabled.
 
 | Judge model | Correct (1 run) | Missed stops | Needless retries | Median |
 | --- | --- | --- | --- | --- |
-| `qwen3-5-35b-a3b` (default) | 27/29 | 1 | 1 | 1.6 s |
+| `qwen3-5-35b-a3b` (default outside Flash V4.1) | 27/29 | 1 | 1 | 1.6 s |
 | `zai-org-glm-5.2` | 25/29 | 1 | 3 | 1.6 s |
 | `deepseek-v4-1-flash-free` | 24/29 | 2 | 3 | 1.5 s |
 | `kimi-k2-5` | 24/29 | 2 | 3 | 2.0 s |
@@ -230,8 +264,8 @@ envelope, so that case gets a finite 40-step ceiling; all other streams keep the
 original request. Every retry, including the last, remains bounded.
 
 Format retries and judge checks have separate budgets (2 each). A transient
-network error, HTTP 429 or HTTP 5xx can use the remaining budget; authentication
-failures stop retries and client cancellation propagates immediately. An
+network error or HTTP 5xx can use the remaining budget. A rate limit, timeout
+or authentication failure stops recovery. Client cancellation propagates immediately. An
 interrupted stream (`response.incomplete` or missing terminal event) is never
 allowed to dispatch a partial envelope. It can be replaced only by a completed
 recovery response. Non-emulated incomplete streams still fail explicitly.
@@ -318,7 +352,7 @@ OpenAI → Venice:
 | `assistant` text | envelope `{"content": …, "tool_calls": []}` |
 | `assistant.tool_calls` | envelope with `tool_calls: [{ id, name, arguments }]` |
 | `tool` message | `user` message with `{"tool_result": {…}}` |
-| `reasoning_effort` | `reasoningMode`: `none|minimal|disabled` → `disabled`, `medium|auto|adaptive` → `adaptive`, else `enabled` |
+| `reasoning_effort` | `none`, `minimal`, `off` and `disabled` disable thinking. `medium`, `auto` and `adaptive` select adaptive thinking. Other supported efforts enable thinking. |
 | `tools` | prompt text (see §4) |
 | `stream` | response framing (upstream is always a stream) |
 
@@ -331,7 +365,17 @@ Venice → OpenAI:
 | end of stream | parsed envelope → `delta.tool_calls` + `finish_reason: "tool_calls"`, or `delta.content` + `finish_reason: "stop"` |
 | `response.completed` | final chunk carrying an estimated `usage` block |
 
-Usage is estimated (`countTokens` ≈ characters/4) because the web endpoint reports none.
+The web endpoint does not report token counts. The proxy estimates text from the mapped instructions and message history after compaction (roughly four characters per token). It counts images separately using their dimensions and a tile estimate. Base64 length does not measure image tokens. These estimates support context budgeting and are unsuitable for billing.
+
+### Numeric carets in Flash 1214 tool calls
+
+The classic response can treat numeric carets as citations. In a copy test, `[^0]` became `[]` and `^4[0-9]` became `^1^[0-9]`. For Flash 1214 tool requests containing these sequences, the proxy substitutes a marker in the outgoing conversation and restores it before parsing the buffered tool reply. The original conversation stays intact for retries. A literal full-width caret selects a different marker. If both markers occur in the input, the proxy leaves the input alone.
+
+This protects copied numeric patterns. A new expression generated from scratch can still be affected. The proxy never guesses lost digits. Inspect the resulting diff and run the project's tests. Plain chat, the agent route and other models keep their normal input.
+
+### Text attachments
+
+In chat message content, `file.file_data` and `input_file` parts accept inline base64 data URLs with a UTF-8 text, JSON or XML media type. Attachment text stays in the original message role. Invalid encodings, external references and unsupported files such as PDFs produce a 400 response.
 
 ## 5b. Image generation and editing
 
@@ -343,6 +387,8 @@ The web app makes pictures with Venice's own agent, not the ad-hoc route:
 POST /api/inference/chat/agents/venice?paidImagesMode=block
 { "input": { "messages": [ { …one user message… } ] }, "clientTools": [] }
 ```
+
+Update 2026-12-17. Krea 2 Turbo also returned a PNG under its own ID. Venice SD35 ran as Z-Image Turbo and remains unavailable here. The proxy rejects reported model substitutions.
 
 The agent calls its server tool `generate_image` (`{"requests":[{"prompt","resource_id","width","height","seed"?}]}`) or `edit_image` (`{"requests":[{"prompt","media_ids","resource_id"}]}`) and the bytes stream back in the same response. `paidImagesMode=block` keeps it on free models. Events, in order: `response.output_item.added` with a `veniceai:image_generation` item whose `requests[]` carry the `model_id`, `prompt` and `dimensions` really used; `response.content_part.added` (`veniceai:output_image`, `format`); `veniceai:image_generation.image_chunk` (`item_id`, `content_index`, `chunk_index`, `image_chunk_b64`); `response.content_part.done` (final `dimensions`, `is_blurred`, `is_content_violation`); `veniceai:image_generation.done`; then the server call, its output and a short message. `imageCollector()` reads them.
 
@@ -371,7 +417,7 @@ Generation models are kept separate from chat IDs and use the agent resource IDs
 in §5b. The older upload/hydration and direct binary generation paths are no
 longer used.
 
-`src/lib/models.mjs` mirrors the web catalogue entries flagged `usesCredits: false`. The web app fetches that list from `GET /api/app/models` and `GET /api/v2/agents/configuration_options` with the same session; both are useful if you want to regenerate the list automatically (the proxy currently ships a static copy so it works offline and with a dead session).
+`src/lib/models.mjs` contains a static selection of web models. On December 17 the signed-in catalogue changed the `usesCredits` flag for the same 1214 ID mid-task. Both DeepSeek V4.1 Flash models now send chat requests directly to inference. The service decides access. Other chat models still require a matching active entry with `usesCredits: false` from `GET /api/app/models` before generation.
 
 ## 7. Version pins
 
