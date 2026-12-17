@@ -10,5 +10,6 @@ if (-not (Get-Command node -CommandType Application -ErrorAction SilentlyContinu
 }
 $env:VENICE_WEB_PORT = [string]$Port
 $env:VENICE_WEB_HOST = $ListenAddress
+if ($null -eq $env:VENICE_WEB_DIAGNOSTICS) { $env:VENICE_WEB_DIAGNOSTICS = '1' }
 & node (Join-Path $PSScriptRoot 'src/proxy.mjs')
 exit $LASTEXITCODE
