@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -24,7 +24,8 @@ function cookieDb(dir, { value = 'v10payload' } = {}) {
     'create table cookies (host_key text, name text, encrypted_value blob)',
     "insert into cookies values ('.clerk.venice.ai', '__client', x'" + hex + "')",
   ].join('; ')
-  execFileSync('sqlite3', [db, sql])
+  const fixture = new DatabaseSync(db)
+  try { fixture.exec(sql) } finally { fixture.close() }
   return db
 }
 

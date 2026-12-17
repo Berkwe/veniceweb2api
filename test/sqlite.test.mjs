@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { DatabaseSync } from 'node:sqlite'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -21,9 +22,8 @@ const withoutCli = (fn) => {
 }
 
 const makeDb = (file, sql) => {
-  // SQL goes in as an argument, not on stdin: on this platform a child spawned
-  // through execFileSync can get a closed stdin and then writes an empty file.
-  execFileSync('sqlite3', [file, sql])
+  const fixture = new DatabaseSync(file)
+  try { fixture.exec(sql) } finally { fixture.close() }
   return file
 }
 
@@ -49,7 +49,7 @@ const cliAvailable = (() => {
   }
 })()
 
-test('readCookies returns only the requested host', { skip: !cliAvailable }, () => {
+test('readCookies returns only the requested host', () => {
   const file = cookiesDb(path.join(scratch, 'a.db'))
   const rows = readCookies(file, hosts)
   assert.equal(rows.length, 2)
@@ -64,18 +64,18 @@ test('the built-in reader agrees with sqlite3', { skip: !cliAvailable }, () => {
   assert.deepEqual(actual, expected)
 })
 
-test('the built-in reader rejects a file that is not SQLite', { skip: !cliAvailable }, () => {
+test('the built-in reader rejects a file that is not SQLite', () => {
   const file = path.join(scratch, 'not.db')
   writeFileSync(file, 'hello')
   withoutCli(() => assert.throws(() => readCookies(file, hosts), /not an SQLite database/))
 })
 
-test('a database without a cookies table is reported', { skip: !cliAvailable }, () => {
+test('a database without a cookies table is reported', () => {
   const file = makeDb(path.join(scratch, 'empty.db'), 'create table t (a)')
   withoutCli(() => assert.throws(() => readCookies(file, hosts), /no such table: cookies/))
 })
 
-test('the reader never writes to the database', { skip: !cliAvailable }, () => {
+test('the reader never writes to the database', () => {
   const file = cookiesDb(path.join(scratch, 'c.db'))
   const before = readFileSync(file)
   withoutCli(() => readCookies(file, hosts))
