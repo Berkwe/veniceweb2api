@@ -3,6 +3,7 @@
 #
 #   ./install.sh                 install, wire OpenCode, start the background service
 #   ./install.sh --default       ... and make the web model OpenCode's default
+#   ./install.sh --base-url URL  configure OpenCode for a remote endpoint
 #   ./install.sh --no-service    ... without launchd/systemd
 #   ./install.sh --no-sync       ... without touching opencode.json
 #   ./install.sh --login         ... and sign in from this terminal
@@ -12,7 +13,7 @@
 #   ./install.sh --uninstall     remove code, service and the provider entry
 #   ./install.sh --uninstall --purge   ... and delete the stored session
 #
-#   curl -fsSL https://raw.githubusercontent.com/CanArslanDev/opencode-venice-web/main/install.sh | sh -s -- --default
+#   curl -fsSL https://raw.githubusercontent.com/Berkwe/opencode-venice-web/main/install.sh | sh -s -- --default
 #
 # Environment:
 #   VENICE_WEB_INSTALL_DIR  where the code is copied   (default ~/.local/share/opencode-venice-web)
@@ -21,13 +22,12 @@
 #   OPENCODE_CONFIG         opencode.json to patch     (default ~/.config/opencode/opencode.json)
 set -eu
 
-REPO_URL="https://github.com/CanArslanDev/opencode-venice-web.git"
+REPO_URL="https://github.com/Berkwe/opencode-venice-web.git"
 LABEL="ai.opencode.venice-web"
 
 XDG_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"
 INSTALL_DIR="${VENICE_WEB_INSTALL_DIR:-$HOME/.local/share/opencode-venice-web}"
 CONFIG_DIR="${VENICE_WEB_CONFIG_DIR:-$XDG_CONFIG/opencode/venice-web}"
-CONFIG_FILE="${OPENCODE_CONFIG:-$XDG_CONFIG/opencode/opencode.json}"
 PLUGIN_DIR="$XDG_CONFIG/opencode/plugins"
 
 SERVICE=1
@@ -38,16 +38,27 @@ DEFAULT=0
 UNINSTALL=0
 PURGE=0
 
-for arg in "$@"; do
+BASE_URL=
+while [ "$#" -gt 0 ]; do
+  arg=$1
+  shift
   case "$arg" in
     --no-service) SERVICE=0 ;;
     --no-sync) SYNC=0 ;;
     --default) DEFAULT=1 ;;
+    --base-url|--base-url=*)
+      if [ "$arg" = "--base-url" ]; then
+        BASE_URL=${1:-}
+        if [ "$#" -gt 0 ]; then shift; fi
+      else
+        BASE_URL=${arg#*=}
+      fi
+      case "$BASE_URL" in ''|--*) echo '--base-url requires an HTTP(S) endpoint' >&2; exit 2 ;; esac ;;
     --login) DO_LOGIN=1 ;;
     --with-nul-plugin) NUL_PLUGIN=1 ;;
     --uninstall) UNINSTALL=1 ;;
     --purge) PURGE=1 ;;
-    -h|--help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,/^set -eu/{ /^#/p; }' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) printf 'unknown option: %s\n' "$arg" >&2; exit 2 ;;
   esac
 done
@@ -92,7 +103,7 @@ if [ "$UNINSTALL" = "1" ]; then
   rm -f "$PLIST" "$UNIT"
   rm -f "$PLUGIN_DIR/venice-web-nul-sanitizer.ts"
   if [ "$SYNC" = "1" ] && [ -f "$INSTALL_DIR/src/sync.mjs" ]; then
-    node "$INSTALL_DIR/src/sync.mjs" --remove --config "$CONFIG_FILE" || true
+    node "$INSTALL_DIR/src/sync.mjs" --remove || true
   fi
   rm -rf "$INSTALL_DIR"
   if [ "$PURGE" = "1" ]; then
@@ -124,21 +135,27 @@ if [ ! -f "$SOURCE_DIR/src/proxy.mjs" ]; then
 fi
 
 mkdir -p "$INSTALL_DIR" "$CONFIG_DIR"
-for item in src packaging docs package.json README.md CLAUDE.md LICENSE; do
+if [ "$(cd "$SOURCE_DIR" && pwd -P)" = "$(cd "$INSTALL_DIR" && pwd -P)" ]; then
+  die "Choose an install directory outside the source checkout."
+fi
+for item in src packaging docs scripts lan_start.sh local_start.sh lan_start.fish local_start.fish package.json README.md CLAUDE.md LICENSE; do
   [ -e "$SOURCE_DIR/$item" ] || continue
   rm -rf "$INSTALL_DIR/$item"
   cp -R "$SOURCE_DIR/$item" "$INSTALL_DIR/$item"
 done
+if [ -f "$SOURCE_DIR/test/smoke.mjs" ]; then
+  mkdir -p "$INSTALL_DIR/test"
+  cp "$SOURCE_DIR/test/smoke.mjs" "$INSTALL_DIR/test/smoke.mjs"
+fi
 say "installed code in $INSTALL_DIR"
 
 # ------------------------------------------------------------------- opencode
 
 if [ "$SYNC" = "1" ]; then
-  if [ "$DEFAULT" = "1" ]; then
-    node "$INSTALL_DIR/src/sync.mjs" --config "$CONFIG_FILE" --default
-  else
-    node "$INSTALL_DIR/src/sync.mjs" --config "$CONFIG_FILE"
-  fi
+  set --
+  if [ "$DEFAULT" = "1" ]; then set -- "$@" --default; fi
+  if [ -n "$BASE_URL" ]; then set -- "$@" --base-url "$BASE_URL"; fi
+  node "$INSTALL_DIR/src/sync.mjs" "$@"
 else
   say "skipped opencode.json (--no-sync)"
 fi
@@ -189,7 +206,7 @@ fi
 if [ "$DO_LOGIN" = "1" ]; then
   say ""
   say "signing in - a browser window opens; sign in to venice.ai and close it"
-  if node "$INSTALL_DIR/src/login.mjs"; then
+  if node "$INSTALL_DIR/src/login.mjs" --no-sync; then
     :
   elif [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
     say "no display here, so the sign-in could not open a browser."
@@ -225,7 +242,7 @@ fi
 say ""
 say "finished. verify with:  node $INSTALL_DIR/src/doctor.mjs"
 if [ -f "$CONFIG_DIR/session.json" ]; then
-  say "then restart OpenCode and choose a model such as venice-web/deepseek-v4-1-flash-free"
+  say "then restart OpenCode and choose a model such as venice-web/deepseek-v4-1-flash-1214"
 else
-  say "after the sign-in, restart OpenCode and choose a model such as venice-web/deepseek-v4-1-flash-free"
+  say "after the sign-in, restart OpenCode and choose a model such as venice-web/deepseek-v4-1-flash-1214"
 fi
