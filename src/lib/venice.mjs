@@ -6,6 +6,8 @@
  * exchanged for a ~60 second session JWT. This module owns that exchange and
  * keeps the cookie rotation that Clerk performs while it happens.
  */
+import { setTimeout as delay } from 'node:timers/promises'
+import { warn } from './log.mjs'
 import { readFile } from 'node:fs/promises'
 import {
   apiBase,
@@ -20,6 +22,7 @@ import {
 } from './config.mjs'
 import { curlFetch, findCurl, isCloudflareBlock } from './curl.mjs'
 import { atomicWritePrivateFile } from './private-file.mjs'
+import { FLASH_41_MODEL_IDS } from './models.mjs'
 
 const INFERENCE_PATH = '/api/inference/chat/agents/ad-hoc'
 /** Venice's own agent, which makes images; `paidImagesMode=block` keeps it on free models (docs/PROTOCOL.md §5b). */
@@ -30,13 +33,23 @@ let sessionFlight = null
 let tokenFlight = null
 let attestation = null
 
-/** An upstream error that means "the user must sign in again". */
+/** An error preparing access to the service. Only 401 requires sign-in. */
 export class SignInError extends Error {
-  constructor(message) {
+  constructor(message, stage = 'session', status = 401) {
     super(message)
     this.name = 'SignInError'
-    this.signIn = 'expired'
+    this.stage = stage
+    this.status = status
+    if (status === 401) this.signIn = 'expired'
   }
+}
+
+// Only an actual authorization failure should trigger a client's login UI.
+async function identityFailure(response, stage) {
+  await response.body?.cancel().catch(() => {})
+  const status = [401, 403, 429, 503, 504].includes(response.status) ? response.status : 502
+  const action = status === 401 ? ' Sign in again on the proxy host.' : ''
+  throw new SignInError(`Identity service ${stage} failed (HTTP ${response.status}).${action}`, stage, status)
 }
 
 export async function readSession() {
@@ -82,6 +95,25 @@ function assertDestination(url) {
   if (origin !== clerkBase && origin !== apiBase) throw new Error(`unexpected upstream: ${origin}`)
 }
 
+// Only retry failures before connection establishment. A read timeout or
+// reset can mean the server already started the generation.
+export async function connectWithRetry(connect, signal, sleep = delay) {
+  for (let attempt = 0; ; attempt++) {
+    signal?.throwIfAborted()
+    try {
+      return await connect()
+    } catch (error) {
+      signal?.throwIfAborted()
+      const code = error.cause?.code ?? error.code
+      if (attempt >= 2 || (![5, 6, 7].includes(error.curlCode) &&
+        !['EAI_AGAIN', 'ENOTFOUND', 'ECONNREFUSED', 'UND_ERR_CONNECT_TIMEOUT'].includes(code))) throw error
+      const ms = 400 * 3 ** attempt + Math.floor(Math.random() * 200)
+      warn('connection failed', error.curlCode ?? code, 'retry', attempt + 1, 'in', ms, 'ms')
+      await sleep(ms, undefined, { signal })
+    }
+  }
+}
+
 /** Which client talks to `url`: curl for the inference host (see config `transport`), fetch otherwise. */
 export function transportFor(url) {
   if (new URL(url).origin !== apiBase || transport === 'fetch') return 'fetch'
@@ -105,10 +137,10 @@ export async function veneziaFetch(url, init = {}) {
 
   const signal = init.signal ?? AbortSignal.timeout(requestTimeoutMs)
   const client = transportFor(url)
-  const response =
+  const response = await connectWithRetry(() =>
     client === 'curl'
-      ? await curlFetch(url, { method: init.method, headers, body: init.body, signal })
-      : await fetch(url, { ...init, headers, redirect: 'error', signal })
+      ? curlFetch(url, { method: init.method, headers, body: init.body, signal })
+      : fetch(url, { ...init, headers, redirect: 'error', signal }), signal)
 
   // Clerk rotates __client while it is used; keep the newer value.
   const rotated = response.headers.getSetCookie().find((cookie) => cookie.startsWith('__client='))
@@ -122,11 +154,12 @@ export async function veneziaFetch(url, init = {}) {
 
   if (isCloudflareBlock(response.status, response.headers)) {
     await response.body?.cancel()
-    const hint =
-      client === 'curl'
-        ? 'refresh the cookies (login command)'
-        : 'Node fetch is blocked on this route; install curl or set VENICE_WEB_TRANSPORT=curl'
-    throw new SignInError(`Venice asked for a Cloudflare challenge (${client}); ${hint}`)
+    const challenge = response.headers.get('cf-mitigated') === 'challenge'
+    throw new SignInError(
+      challenge ? 'Venice requires interactive verification. Open Venice in your browser.'
+        : 'The upstream service denied access (HTTP 403). Check access in your browser.',
+      challenge ? 'challenge' : 'access_denied', 403,
+    )
   }
 
   return response
@@ -135,11 +168,13 @@ export async function veneziaFetch(url, init = {}) {
 /** Reads the active session id and account from Clerk. */
 async function ensureSessionIdentity(session) {
   const response = await veneziaFetch(`${clerkBase}/v1/client${clerkVersion}`)
-  if (!response.ok) throw new SignInError(`Clerk rejected the stored session (HTTP ${response.status})`)
+  if (!response.ok) return identityFailure(response, 'identity')
   const data = await response.json()
-  const sessions = (data.response?.sessions ?? data.client?.sessions ?? []).filter((item) => item.status === 'active')
+  const list = data?.response?.sessions ?? data?.client?.sessions
+  if (!Array.isArray(list)) throw new SignInError('Invalid identity service response', 'identity', 502)
+  const sessions = list.filter((item) => item.status === 'active')
   const chosen = (session.uid && sessions.find((item) => item.user?.id === session.uid)) || sessions[0]
-  if (!chosen) throw new SignInError('no active Venice session in the stored cookies')
+  if (!chosen) throw new SignInError('no active Venice session in the stored cookies', 'identity')
   session.sessionId = chosen.id
   session.uid = chosen.user?.id ?? session.uid
   session.email =
@@ -170,10 +205,11 @@ export async function mintToken({ force = false } = {}) {
           },
         )
         if (response.status === 401 && attempt === 0) {
+          await response.body?.cancel().catch(() => {})
           await ensureSessionIdentity(session)
           continue
         }
-        if (!response.ok) throw new SignInError(`could not mint a Venice session token (HTTP ${response.status})`)
+        if (!response.ok) return await identityFailure(response, 'token')
         const { jwt } = await response.json()
         const claims = JSON.parse(Buffer.from(jwt.split('.')[1], 'base64url').toString('utf8'))
         if (claims.sub && session.uid && claims.sub !== session.uid) {
@@ -201,7 +237,11 @@ async function attestationToken(headers) {
     headers: { ...headers, 'content-type': 'application/json' },
     body: JSON.stringify({ env: {} }),
   })
-  if (!response.ok) return null
+  if (!response.ok) {
+    await response.body?.cancel()
+    if (response.status === 429) throw new SignInError('Venice rate limit', 'attestation', 429)
+    return null
+  }
   const data = await response.json().catch(() => null)
   if (!data?.token) return null
   attestation = { value: data.token, expires: Date.now() + attestationTtlMs }
@@ -216,6 +256,53 @@ async function attestationToken(headers) {
 export async function multipartBody(form) {
   const request = new Request('http://localhost/', { method: 'POST', body: form })
   return { body: Buffer.from(await request.arrayBuffer()), contentType: request.headers.get('content-type') }
+}
+
+// The public API lists limits but cannot establish web-plan eligibility.
+// Only accept an explicit free flag on the matching resource itself.
+export function catalogueAvailability(catalogue, id) {
+  const models = catalogue?.text?.models
+  if (!Array.isArray(models) || !id) return 'unknown'
+  const matches = models.filter(model => model?.id === id)
+  if (!matches.length) return 'not_listed'
+  const active = matches.filter(model => model.active === true)
+  if (!active.length) return matches.every(model => model.active === false) ? 'inactive' : 'unknown'
+  if (active.some(model => model.usesCredits === false)) return 'free'
+  return active.every(model => model.usesCredits === true) ? 'credits_required' : 'unknown'
+}
+
+export function freeInCatalogue(catalogue, id) {
+  return catalogueAvailability(catalogue, id) === 'free'
+}
+
+// Plans and model eligibility can change during a session. Share only an
+// in-flight catalogue request, never a previous positive result. Each caller
+// checks its own abort signal before sending, independently of its neighbours.
+const catalogueFlights = new WeakMap()
+async function readCatalogue(headers) {
+  const response = await veneziaFetch(apiBase + '/api/app/models', {
+    headers: { authorization: headers.authorization },
+    signal: AbortSignal.timeout(Math.min(requestTimeoutMs, 15000)),
+  })
+  if (!response.ok) return identityFailure(response, 'catalogue')
+  return response.json()
+}
+
+async function verifyFreeModel(session, id, headers, signal) {
+  signal.throwIfAborted()
+  let flight = catalogueFlights.get(session)
+  if (!flight) {
+    flight = readCatalogue(headers).finally(() => catalogueFlights.delete(session))
+    catalogueFlights.set(session, flight)
+  }
+  const catalogue = await flight
+  signal.throwIfAborted()
+  const availability = catalogueAvailability(catalogue, id)
+  if (availability !== 'free') {
+    const error = new SignInError('Free web access is unavailable for ' + id + '. No generation sent.', 'model_availability', 403)
+    error.availability = availability
+    throw error
+  }
 }
 
 /**
@@ -248,6 +335,17 @@ export async function upstreamChat(body, route = INFERENCE_PATH, signal, files =
       // the backend streams SSE without it anyway
       'x-venice-middleface-version': middlefaceVersion,
       'x-venice-request-timestamp-ms': String(Date.now()),
+    }
+    // For V4.1 Flash, use the actual inference response for access and quota.
+    // An unrelated catalogue lookup used to break healthy multi-step runs.
+    if (route !== AGENT_IMAGE_PATH && !FLASH_41_MODEL_IDS.includes(body.modelId)) {
+      try {
+        await verifyFreeModel(session, body.modelId, headers, timeout)
+      } catch (error) {
+        // A stale token can fail on the catalogue read before inference.
+        if (error.status === 401 && attempt === 0) continue
+        throw error
+      }
     }
     if (route.startsWith('/api/inference/')) {
       const token = await attestationToken(headers)

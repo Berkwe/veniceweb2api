@@ -36,6 +36,22 @@ const MAC_PATHS = {
 }
 
 const SIGN_IN_URL = 'https://venice.ai/'
+const CHALLENGE_URL = 'https://venice.ai/chat/classic'
+
+/** Opens classic chat in the user's default browser and its normal profile. */
+export function openVeniceInDefaultBrowser() {
+  assertDisplay()
+  const command = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'cmd.exe' : 'xdg-open'
+  const args = process.platform === 'win32' ? ['/c', 'start', '', CHALLENGE_URL] : [CHALLENGE_URL]
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, { stdio: 'ignore', detached: true, windowsHide: true })
+    child.once('error', reject)
+    child.once('spawn', () => {
+      child.unref()
+      resolve()
+    })
+  })
+}
 
 /** How often the profile is inspected while the browser is open. */
 const POLL_MS = 1500

@@ -205,6 +205,26 @@ test('a retry that itself hits the native loop is retried with the native-call r
   assert.deepEqual(calls(chunks).map((call) => call.function.name), ['run_code'])
 })
 
+for (const recovers of [true, false]) {
+  test('interrupted judge correction uses its original verdict once, recovered=' + recovers, async () => {
+    const task = { ...body, messages: [...body.messages, { role: 'tool', content: 'found the file', tool_call_id: 'id' }] }
+    const original = '{"content":"I will look now.","status":"done","tool_calls":[]}'
+    let judges = 0
+    const prompts = []
+    const result = await drain(openaiChunks(task, toVeniceRequest(task), stream(text(original)), undefined, trace, {
+      judge: async () => { judges++; return { verdict: 'stopped_early' } },
+      chat: async request => {
+        prompts.push(request.messages.at(-1).content.at(-1).text)
+        return response(recovers && prompts.length === 2 ? text(toolReply) : [native(), ...text(original)])
+      },
+    }))
+    assert.equal(judges, 1)
+    assert.equal(prompts.length, 2)
+    assert.match(prompts[1], /Venice internal native-tool routing/)
+    assert.equal(calls(result).length, recovers ? 1 : 0)
+  })
+}
+
 test('an incomplete correction never replaces a completed answer or dispatches partial calls', async () => {
   const toolBody = { ...body, messages: [...body.messages, { role: 'tool', content: 'file contents', tool_call_id: 'call-1' }] }
   let attempts = 0
@@ -218,7 +238,7 @@ test('an incomplete correction never replaces a completed answer or dispatches p
   assert.match(chunks.map((chunk) => chunk.choices[0].delta.content ?? '').join(''), /Original answer/)
 })
 
-for (const failure of ['network', 503, 429]) {
+for (const failure of ['network', 503]) {
   test(`a transient recovery failure uses the remaining retry budget (${failure})`, async () => {
     let attempts = 0
     const chunks = await drain(openaiChunks(body, toVeniceRequest(body), stream(text('not an envelope')), undefined, trace, {
@@ -264,4 +284,12 @@ test('exhausted incomplete replies never dispatch partial tool calls', async () 
 test('incomplete non-emulated streams still fail explicitly', async () => {
   const plain = { model: DEFAULT_MODEL, messages: body.messages }
   await assert.rejects(drain(openaiChunks(plain, toVeniceRequest(plain), stream(text('partial', 'response.incomplete')), undefined, trace)), /generation was incomplete/)
+})
+
+test('recovery respects a rate limit without spending another attempt', async () => {
+  let attempts = 0
+  await assert.rejects(drain(openaiChunks(body, toVeniceRequest(body), stream(text('not an envelope')), undefined, trace, {
+    chat: async () => { attempts++; return new Response('', { status: 429 }) },
+  })), /429/)
+  assert.equal(attempts, 1)
 })

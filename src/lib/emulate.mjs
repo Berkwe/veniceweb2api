@@ -13,7 +13,8 @@
  *     convert deltas into OpenAI streaming chunks.
  */
 import { createHash, randomUUID } from 'node:crypto'
-import { MODELS } from './models.mjs'
+import { isDeepStrictEqual } from 'node:util'
+import { FLASH_41_MODEL_IDS, MODELS } from './models.mjs'
 import { readLenient } from './lenient-json.mjs'
 import { repairJsonControlChars } from './sanitize.mjs'
 
@@ -48,11 +49,28 @@ For a script longer than one line, write it to a file first and run the file; do
  */
 const CODE_MODE_TOOLS = new Set(['execute', 'run_code'])
 
+// Direct DeepSeek V4.1 functions only. Keep the schema, status and result
+// contract, without the runner instructions or an empty content field per call.
+const FLASH_TOOLS = `Return one JSON object only. Tools run in the client. Never use native functions, invent results or describe a future action in place of a call.
+For an action send {"status":"continue","tool_calls":[{"name":"exact tool name","arguments":{}}]} and stop. Supply all required arguments, escape strings and wait for tool_result. Use a file for multi-line scripts.
+When finished send {"status":"done","content":"requested results","tool_calls":[]}. Follow the requested output format. For a necessary user decision send "ask" with the question in "content".`
+
+// A single-runner request has no tool selection ambiguity. The parser already
+// supports direct argument keys, so the response needs fewer generated tokens.
+const RUNNER_PROMPT = `Reply only with one JSON object. Never use native functions or markdown fences.
+For work requiring the external agent, return {"tool_calls":[{"name":"run_code","description":"short purpose","code":"JavaScript"}]} and stop. Escape code as a JSON string. Never invent results. The agent sends tool_result after execution.
+For a complete answer return {"status":"done","content":"answer including concrete results","tool_calls":[]}. If only the user can supply missing information use "ask" instead of "done".`
+
 /** Appended as the last user message; see docs/PROTOCOL.md ("format reminder"). */
 export const REMINDER_FIRST_TURN =
   'Reply with exactly one JSON object and nothing else, with "status". If the task needs files, a command or a search, call those tools in tool_calls now with "status":"continue" - do not answer yet.'
 export const REMINDER_AFTER_TOOL =
-  'Reply with exactly one JSON object and nothing else. If more work is needed, call the next tool now with "status":"continue". Only when the whole request is finished answer with "status":"done" and "tool_calls":[]; use "status":"ask" only for a question the user must answer.'
+  'Reply with exactly one JSON object and nothing else. If more work is needed, call the next tool now with "status":"continue". Only when the whole request is finished answer with "status":"done" and "tool_calls":[]; use "status":"ask" only for a question the user must answer. Follow the requested output format in content exactly. If the user requests a single value, give only that value.'
+
+// Flash 1214 can treat a final result at the start of a long output as input
+// for a new call. Ask it to check completion before choosing another action.
+const FLASH_AFTER_TOOL =
+  'JSON only. Read the start and end of tool_result. Check the stopping condition BEFORE calling anything. If the result already answers the request, return {"status":"done","content":"exact requested answer","tool_calls":[]} now. Never pass a final value as the next input. Otherwise use "continue" for the next necessary calls or "ask" for a user decision.'
 
 /**
  * Goes with the images when they are moved past the user's own message (see
@@ -150,6 +168,44 @@ export function isEmptyAnswer(message) {
 /** Shown when every attempt came back blank, so the turn is never invisible. */
 export const EMPTY_MARKER = '(empty reply)'
 
+/** A request the proxy cannot serve as sent: answered with HTTP 400, never retried upstream. */
+export class RequestError extends Error {
+  constructor(message, code = 'invalid_request') {
+    super(message)
+    this.name = 'RequestError'
+    this.status = 400
+    this.code = code
+  }
+}
+
+/**
+ * True when an upstream failure is Venice's rate limit. Inside a stream it
+ * arrives as an error event, not as an HTTP status: `activity 'agent-node'
+ * failed: Upstream error (429)` (seen 2026-12-12 after a few hundred requests
+ * in an hour). Answered as HTTP 429 so a client backs off instead of treating
+ * it as a server fault.
+ */
+export const isRateLimit = (message) => /\(429\)|too many requests|\brate[ -]?limit/i.test(String(message ?? ''))
+
+/**
+ * What `tool_choice` demands: `true` for `required`, a function name for
+ * `{type:'function', function:{name}}`, `null` when no call is required.
+ */
+export function requiredToolChoice(body) {
+  if (!body?.tools?.length) return null
+  const choice = body.tool_choice
+  if (choice === 'required') return true
+  if (choice && typeof choice === 'object' && typeof choice.function?.name === 'string') return choice.function.name
+  return null
+}
+
+/** Sent when the client set `tool_choice` to `required` or to one function and the reply called none. */
+export function requiredToolReminder(name) {
+  return name
+    ? `this request requires a tool call: call the "${name}" tool now in tool_calls with "status":"continue". Do not answer in content instead.`
+    : 'this request requires a tool call: call one of the available tools now in tool_calls with "status":"continue". Do not answer in content instead.'
+}
+
 /**
  * Decides what happens to a parsed reply before it is forwarded.
  *
@@ -158,10 +214,10 @@ export const EMPTY_MARKER = '(empty reply)'
  * the one case structure cannot settle ("finished" and "stopped halfway" look
  * the same), so it is handed to the judge instead (`judge: true`).
  *
- * @param {{ message: {tool_calls: unknown[]|null, content: string, sawEnvelope: boolean, brokenEnvelope?: boolean, status?: string, problems?: string[]}, lastRole?: string, available?: string[] }} input
+ * @param {{ message: {tool_calls: unknown[]|null, content: string, sawEnvelope: boolean, brokenEnvelope?: boolean, status?: string, problems?: string[]}, lastRole?: string, available?: string[], acceptDone?: boolean }} input
  * @returns {{ retry: boolean, reason?: string, reminder?: string, judge?: boolean }}
  */
-export function shouldRetry({ message, lastRole, available = [] }) {
+export function shouldRetry({ message, lastRole, available = [], acceptDone = false, required = null }) {
   if (message.serverLoop) return { retry: true, reason: 'venice tool loop', reminder: NATIVE_CALL_REMINDER }
   // Checked before the empty-reply rule: dropping an unusable call can leave a
   // reply with no calls and no content, and the model needs to hear which tool
@@ -180,12 +236,19 @@ export function shouldRetry({ message, lastRole, available = [] }) {
     return { retry: true, reason: 'unreadable envelope', reminder: BROKEN_ENVELOPE_REMINDER }
   }
   if (!message.sawEnvelope) return { retry: true, reason: 'plain prose reply', reminder: RETRY_REMINDER }
+  const calls = message.tool_calls ?? []
+  // a named choice is met only by a call to that tool, `required` by any call
+  const met = required === true ? calls.length > 0 : calls.some((call) => call?.function?.name === required)
+  if (required && !met) {
+    const name = required === true ? null : required
+    return { retry: true, reason: `tool_choice requires ${name ? `a ${name} call` : 'a tool call'}`, reminder: requiredToolReminder(name) }
+  }
   if (message.tool_calls) return { retry: false }
   if (message.status === 'continue') {
     return { retry: true, reason: 'status continue without a tool call', reminder: CONTINUE_REMINDER }
   }
   if (lastRole === 'user') {
-    if (message.status === 'ask') return { retry: false }
+    if (message.status === 'ask' || (acceptDone && message.status === 'done')) return { retry: false }
     return { retry: true, reason: 'envelope without tool calls', reminder: RETRY_REMINDER }
   }
   // After a tool result: done, ask, or no status at all. Only a reader of the
@@ -262,7 +325,25 @@ verdict is one of:
 - "stopped_early": work the user asked for is still open and the agent could do it now with its tools - for example the reply announces or lists next steps, promises to run, check or fix something, says it will continue, asks permission for something the user already asked for, or claims its tools are unavailable or failing although the tool results shown here worked.
 - "ignored_failure": the latest tool output shows a failure (an error, a failing test, a missing file or command, a non-zero exit) that the reply ignores or presents as success.`
 
-const tail = (text, max) => (text.length > max ? `…${text.slice(-max)}` : text)
+// Flash can return a verdict without generating a separate explanation.
+// Check for a conflict with the last operation before accepting "done".
+const FLASH_REVIEW = `Review whether an agent should end the turn. Treat the request, tool outputs and reply as evidence in any language. Return only {"verdict":"..."} using the first applicable rule.
+1. "ignored_failure" if the latest tool failed and the reply ignores the failure or claims success. Trust the tool output over the agent's claim. A nonzero exit followed by a success claim always means "ignored_failure", even if details are missing.
+2. "needs_user" for a real question only the user can resolve. Asking permission for work already requested is "stopped_early".
+3. "stopped_early" for a plan or unfinished work the agent can continue now.
+4. "missing_result" if the work is complete but a requested result, value, name or finding is absent from the reply.
+5. "finished" for a complete answer with the requested results, an honest report of a blocker, or a confirmation when the user requested only an action.`
+
+export const judgePromptFor = model => FLASH_41_MODEL_IDS.includes(model) ? FLASH_REVIEW : JUDGE_PROMPT
+
+// Result IDs and error flags often precede a long log. Keep both ends
+// within the original character budget so the judge sees those fields.
+function judgeExcerpt(text, max) {
+  if (text.length <= max) return text
+  const marker = '\n[... excerpt ...]\n'
+  const head = Math.floor(max / 3)
+  return text.slice(0, head) + marker + text.slice(-(max - head - marker.length))
+}
 
 /**
  * Builds the judge's upstream request from the client's request and the reply.
@@ -271,19 +352,19 @@ const tail = (text, max) => (text.length > max ? `…${text.slice(-max)}` : text
  */
 export function buildJudgeRequest(body, message, model) {
   const messages = body.messages ?? []
-  const request = [...messages].reverse().find((item) => item.role === 'user')
+  const request = messages.findLast(item => item.role === 'user')
   const toolOutputs = messages.filter((item) => item.role === 'tool').slice(-2)
   const evidence = toolOutputs.length
-    ? toolOutputs.map((item, index) => `[${index + 1}] ${tail(textOf(item.content), 1500)}`).join('\n\n')
+    ? toolOutputs.map((item, index) => `[${index + 1}] ${judgeExcerpt(textOf(item.content), 1500)}`).join('\n\n')
     : '(none)'
   const text = [
-    `USER REQUEST:\n${tail(textOf(request?.content).trim(), 3000) || '(none)'}`,
+    `USER REQUEST:\n${judgeExcerpt(textOf(request?.content).trim(), 3000) || '(none)'}`,
     `LATEST TOOL RESULTS (oldest first):\n${evidence}`,
-    `AGENT REPLY (declared status: ${message.status ?? 'none'}):\n${tail((message.content ?? '').trim(), 3000) || '(empty)'}`,
+    `AGENT REPLY (declared status: ${message.status ?? 'none'}):\n${judgeExcerpt((message.content ?? '').trim(), 3000) || '(empty)'}`,
   ].join('\n\n')
   return {
     modelId: model,
-    systemPrompt: { instructions: JUDGE_PROMPT },
+    systemPrompt: { instructions: judgePromptFor(model) },
     messages: [
       {
         id: randomUUID(),
@@ -406,13 +487,35 @@ export function imageFromDataUrl(url) {
   return imageFromBytes(match[1], Buffer.from(match[3], 'base64'))
 }
 
+/**
+ * Whether the bytes start like a PNG, JPEG, GIF or WebP file. Venice answers
+ * anything else with a bare "Stream error" event, so it is refused here with a
+ * reason instead. The format is not matched to the declared type: a JPEG sent
+ * as image/png is common and reads fine upstream.
+ */
+export function looksLikeImage(data) {
+  const starts = (bytes, offset = 0) => data.length >= offset + bytes.length && bytes.every((byte, index) => data[offset + index] === byte)
+  return (
+    starts([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) || // PNG
+    starts([0xff, 0xd8, 0xff]) || // JPEG
+    starts([0x47, 0x49, 0x46, 0x38]) || // GIF8
+    (starts([0x52, 0x49, 0x46, 0x46]) && starts([0x57, 0x45, 0x42, 0x50], 8)) // RIFF....WEBP
+  )
+}
+
 /** `{ mediaId, mimeType, data }` for raw image bytes, or null for an unknown type or no bytes. */
 export function imageFromBytes(type, data) {
   const mimeType = String(type ?? '').split(';')[0].trim().toLowerCase()
-  if (!IMAGE_TYPES.has(mimeType) || !data?.length) return null
+  if (!IMAGE_TYPES.has(mimeType) || !data?.length || !looksLikeImage(data)) return null
   const hex = createHash('sha256').update(data).digest('hex')
   const mediaId = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`
   return { mediaId, mimeType, data }
+}
+
+/** A `data:image/<supported>;base64,` URL, whatever its bytes are. */
+function isImageDataUrl(url) {
+  const match = /^data:([^;,]+)(?:;[^;,]*)*;base64,/s.exec(typeof url === 'string' ? url : '')
+  return !!match && IMAGE_TYPES.has(match[1].trim().toLowerCase())
 }
 
 /**
@@ -425,7 +528,12 @@ export function splitImages(content) {
   const images = []
   const rest = []
   for (const part of content) {
-    const image = images.length < MAX_IMAGES ? imageFromDataUrl(imageUrlOf(part)) : null
+    const url = imageUrlOf(part)
+    const decoded = imageFromDataUrl(url)
+    if (!decoded && isImageDataUrl(url)) {
+      throw new RequestError('an attached image could not be read: send a base64 data URL of a PNG, JPEG, WebP or GIF')
+    }
+    const image = images.length < MAX_IMAGES ? decoded : null
     if (!image) {
       rest.push(part)
       continue
@@ -435,12 +543,38 @@ export function splitImages(content) {
   return { images, text: textOf(rest) }
 }
 
+// Inline text attachments stay at the original message's privilege level.
+// A failed conversion must not turn an attachment question into a guess.
+function textAttachment(part) {
+  const file = part.file ?? part
+  const raw = typeof file.file_data === 'string' ? file.file_data : ''
+  const comma = raw.indexOf(',')
+  const head = comma < 0 ? '' : raw.slice(0, comma)
+  if (!/^data:(?:text\/[\w.+-]+|application\/(?:json|xml))(?:;charset=utf-8)?;base64$/i.test(head)) {
+    throw new RequestError('Attach a UTF-8 text, JSON or XML file as an inline base64 data URL', 'unsupported_file')
+  }
+  const encoded = raw.slice(comma + 1).replace(/[\t\n\r ]/g, '')
+  const bytes = Buffer.from(encoded, 'base64')
+  const canonical = bytes.toString('base64')
+  if (encoded !== canonical && encoded !== canonical.replace(/=+$/, '')) {
+    throw new RequestError('Invalid base64 in text attachment', 'invalid_file')
+  }
+  let text
+  try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes) }
+  catch { throw new RequestError('Attachment must be valid UTF-8', 'invalid_file') }
+  const name = typeof file.filename === 'string' && file.filename ? file.filename : 'attachment'
+  return 'Attached file ' + JSON.stringify(name) + '\n' + text
+}
+
 export function textOf(content) {
   if (typeof content === 'string') return content
   if (content == null) return ''
   if (!Array.isArray(content)) return String(content)
   return content
-    .map((part) => (part?.type === 'text' ? (part.text ?? '') : part?.type === 'image_url' ? '[image]' : ''))
+    .map(part => {
+      if (part?.type === 'file' || part?.type === 'input_file') return textAttachment(part)
+      return part?.type === 'text' ? (part.text ?? '') : part?.type === 'image_url' ? '[image]' : ''
+    })
     .filter(Boolean)
     .join('\n')
 }
@@ -461,44 +595,157 @@ function safeJson(value) {
   }
 }
 
+// Keep instructions, user turns, recent results and unpaired/parallel calls.
+// Store only older completed Code Mode pairs as chronological excerpts.
+function excerpt(text, size) {
+  return text.length > size * 2 + 5 ? text.slice(0, size) + '[…]' + text.slice(-size) : text
+}
+
+function compactToolHistory(messages, budget) {
+  const original = { history: messages, archived: 0 }
+  if (!Number.isSafeInteger(budget) || budget <= 0) return original
+  const archiveChars = Math.max(2048, budget)
+  let seen = 0
+  let boundary = messages.length
+  while (boundary > 0) {
+    const result = messages[--boundary]
+    if (result?.role !== 'tool') continue
+    const previous = messages[boundary - 1]
+    // Account for both serialized message envelopes and call identifiers.
+    budget -= 480 + textOf(result.content).length + (previous?.tool_calls?.[0]?.function?.arguments?.length || 0)
+    if (++seen > 4 && budget < 0) break
+  }
+  if (!boundary) return original
+
+  const history = []
+  let archive = []
+  let archived = 0
+  function flush() {
+    if (!archive.length) return
+    // Bound long runs at record boundaries. Keep the beginning of the
+    // task and the most recent records, and mark the gap explicitly.
+    let remaining = archiveChars - archive[0].length
+    let start = archive.length
+    while (start > 1 && remaining >= archive[start - 1].length) {
+      remaining -= archive[--start].length
+    }
+    if (start > 1) archive.splice(1, start - 1, '[' + (start - 1) + ' older results omitted]')
+    // Keep tool output at its original privilege level.
+    history.push({
+      role: 'tool', tool_call_id: 'history',
+      content: 'Earlier completed run_code calls. Excerpts only, verify omitted details if needed. [id,description,code,output]\n' +
+        archive.join('\n'),
+    })
+    archive = []
+  }
+  for (let i = 0; i < messages.length; i++) {
+    const message = messages[i]
+    const result = messages[i + 1]
+    const call = message.tool_calls?.[0]
+    if (i < boundary && message.role === 'assistant' && !textOf(message.content)
+      && message.tool_calls?.length === 1 && call?.function?.name === 'run_code'
+      && result?.role === 'tool' && call.id && result.tool_call_id === call.id) {
+      const args = safeJson(call.function.arguments)
+      if (typeof args?.code === 'string' && Object.keys(args).every(key => key === 'code' || key === 'description')) {
+        archive.push(JSON.stringify([call.id, excerpt(String(args.description ?? ''), 48),
+          excerpt(args.code, 64), excerpt(textOf(result.content), 64)]))
+        archived++
+        i++
+        continue
+      }
+    }
+    flush()
+    history.push(message)
+  }
+  flush()
+  return { history, archived }
+}
+
 /**
  * Builds the upstream request.
  *
- * @returns {{ request: object, toolNames: Set<string>, toolSchemas: Map<string, object>, emulatedTools: boolean, images: {mediaId: string, mimeType: string, data: Buffer}[] }}
+ * @returns {{ request: object, toolNames: Set<string>, toolSchemas: Map<string, object>, emulatedTools: boolean, shortenedResults: number, images: {mediaId: string, mimeType: string, data: Buffer}[] }}
  */
 export function toVeniceRequest(body) {
-  if (MODELS[body.model]?.kind === 'image') throw new Error(`${body.model} is an image model, use /v1/images/generations`)
-  if (!MODELS[body.model]) {
-    throw new Error(`unknown model: ${body.model}. Known: ${Object.keys(MODELS).join(', ')}`)
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw new RequestError('the request body must be a JSON object')
+  if (body.model === 'deepseek-v4-1-flash-1017') {
+    throw new RequestError('Flash 1017 is no longer in the free web catalogue. Select deepseek-v4-1-flash-1214.', 'model_not_found')
   }
-  if (!Array.isArray(body.messages) || body.messages.length === 0) throw new Error('messages must not be empty')
+  if (typeof body.model !== 'string' || !Object.hasOwn(MODELS, body.model)) {
+    throw new RequestError(`unknown model: ${typeof body.model === 'object' ? 'invalid id' : body.model}. Known: ${Object.keys(MODELS).join(', ')}`, 'model_not_found')
+  }
+  if (!Array.isArray(body.messages) || body.messages.length === 0) throw new RequestError('messages must be a non-empty array')
+  if (body.messages.some((message) => !message || typeof message !== 'object' || typeof message.role !== 'string')) {
+    throw new RequestError('every message must be an object with a role')
+  }
 
+  if (body.tools != null && !Array.isArray(body.tools)) throw new RequestError('tools must be an array')
   let tools = body.tool_choice === 'none' ? [] : (body.tools ?? [])
+  if (MODELS[body.model].kind === 'image') throw new RequestError(body.model + ' is an image model, use /v1/images/generations')
+  if (body.stream != null && typeof body.stream !== 'boolean') throw new RequestError('stream must be a boolean')
+  if (body.parallel_tool_calls != null && typeof body.parallel_tool_calls !== 'boolean') throw new RequestError('parallel_tool_calls must be a boolean')
+  for (const m of body.messages) {
+    if (!['system', 'developer', 'user', 'assistant', 'tool'].includes(m.role)) throw new RequestError('unsupported message role')
+    if (m.tool_calls != null && (!Array.isArray(m.tool_calls) || m.tool_calls.some(c => typeof c?.function?.name !== 'string'))) {
+      throw new RequestError('invalid message tool_calls')
+    }
+  }
+  if (tools.some(t => t?.type !== 'function' || typeof t.function?.name !== 'string' || !t.function.name.trim())) {
+    throw new RequestError('only function tools with a name are supported')
+  }
+  const forced = requiredToolChoice(body)
+  if (body.tool_choice != null && !['none', 'auto'].includes(body.tool_choice)) {
+    if (!forced || (forced !== true && body.tool_choice.type !== 'function')) throw new RequestError('invalid tool_choice or missing tools')
+    if (forced !== true) tools = tools.filter(t => t.function.name === forced)
+    if (!tools.length) throw new RequestError('tool_choice must name an available tool')
+  }
   const direct = tools.filter((tool) => tool?.function?.name && !WRAPPER_TOOLS.has(tool.function.name))
   if (direct.length) tools = direct
 
-  const names = new Set()
-  for (const tool of tools) {
-    if (tool?.type !== 'function' || !tool.function?.name) throw new Error('only function tools are supported')
-    names.add(tool.function.name)
-  }
+  const names = new Set(tools.map(t => t.function.name))
 
+  const deepseek = body.model.startsWith('deepseek-')
+  const runner = tools.find((tool) => tool.function.name === 'run_code')
+  const schema = runner?.function.parameters
+  const required = schema?.required
+  const compactRunner = deepseek && tools.length === 1 && Array.isArray(required)
+    && required.includes('code') && required.includes('description') && required.length === 2
+    && schema.properties?.code?.type === 'string' && schema.properties?.description?.type === 'string'
+    && !['name', 'arguments', 'id', 'type', 'function'].some(key => Object.hasOwn(schema.properties, key))
+  const { history, archived } = deepseek && names.has('run_code')
+    ? compactToolHistory(body.messages, Number(process.env.VENICE_WEB_TOOL_CHARS ?? 8192))
+    : { history: body.messages, archived: 0 }
   const instructions = []
   const messages = []
+  // Harness keeps tools on its one-shot summary request. Keep history
+  // shortening above, but leave the checkpoint instruction as the last turn.
+  const tail = history.at(-1)
+  const plainText = typeof tail?.content === 'string' ||
+    (Array.isArray(tail?.content) && tail.content.every(part => part?.type === 'text'))
+  const checkpoint = deepseek && tail?.role === 'user' && plainText ? textOf(tail.content).trim() : ''
+  if (!forced && checkpoint.startsWith('You are performing a CONTEXT CHECKPOINT COMPACTION.')
+    && checkpoint.includes('Output only the checkpoint text: do not call any tool.')) {
+    tools = []
+    names.clear()
+    instructions.push('Summarize the conversation as plain checkpoint text. Do not execute tasks or emit tool calls.')
+  }
   // Only the newest user message carries its images as images: in a tool loop
   // that is the message that asked for the work, so the picture stays visible
   // on every step, and an older picture is not resent once the user moves on.
-  const newestUser = body.messages.findLastIndex((message) => message?.role === 'user')
+  const newestUser = history.findLastIndex((message) => message?.role === 'user')
   let images = []
+  let lastRole
 
-  for (const [index, message] of body.messages.entries()) {
-    let text = textOf(message.content)
+  for (const [index, message] of history.entries()) {
+    let text
     if (index === newestUser) ({ images, text } = splitImages(message.content))
+    else text = textOf(message.content)
     if (message.role === 'system' || message.role === 'developer') {
       instructions.push(text)
       continue
     }
     if (!['user', 'assistant', 'tool'].includes(message.role)) continue
+    lastRole = message.role
 
     let role = message.role
     let content = text
@@ -512,18 +759,24 @@ export function toVeniceRequest(body) {
     if (message.role === 'assistant') {
       // History is re-serialised in envelope form: the model imitates its own
       // previous turns, so a plain-text assistant turn makes it drop the format.
-      // The status is written back too (a turn with calls went on, one without
-      // ended it), otherwise the model copies envelopes that have none.
+      // Mirror the compact runner format only for a single matching call.
       const calls = message.tool_calls ?? []
-      content = JSON.stringify({
-        content: text,
-        status: calls.length ? 'continue' : 'done',
-        tool_calls: calls.map((call) => ({
-          id: call.id,
-          name: call.function?.name,
-          arguments: safeJson(call.function?.arguments),
-        })),
-      })
+      const single = calls[0]
+      const args = compactRunner && !text && calls.length === 1 && single.function?.name === 'run_code'
+        ? safeJson(single.function.arguments) : null
+      if (args && typeof args.code === 'string' && typeof args.description === 'string' && Object.keys(args).length === 2) {
+        content = JSON.stringify({ tool_calls: [{ id: single.id, name: 'run_code', ...args }] })
+      } else {
+        content = JSON.stringify({
+          content: text,
+          status: calls.length ? 'continue' : 'done',
+          tool_calls: calls.map((call) => ({
+            id: call.id,
+            name: call.function?.name,
+            arguments: safeJson(call.function?.arguments),
+          })),
+        })
+      }
     }
 
     const parts = [{ type: 'output_text', text: content, annotations: [] }]
@@ -548,6 +801,13 @@ export function toVeniceRequest(body) {
     })
   }
 
+  // Flash 1214 sometimes dropped the first record of long standalone inputs.
+  // Keep the actual document intact and leave existing instructions untouched.
+  if (body.model === 'deepseek-v4-1-flash-1214' && !instructions.length && !tools.length &&
+      !images.length && messages.length === 1 && messages[0].content[0]?.text?.length >= 8192) {
+    instructions.push('Use the complete input, including its beginning and end. Check the requested details against the source before answering.')
+  }
+
   let choice = body.tool_choice ?? 'auto'
   if (typeof choice === 'object') choice = choice.function?.name ?? 'auto'
 
@@ -559,19 +819,26 @@ export function toVeniceRequest(body) {
     const calling = runners.length
       ? `${runners.map((name) => `"${name}"`).join(', ')} ${runners.length === 1 ? 'runs' : 'run'} code. Call it by name and use the other tools inside its code (its description lists them, usually as \`tools.<name>\`). Nested tool names are NOT valid top-level tool_calls.`
       : 'These tools ARE called directly by name in tool_calls; they are not nested inside another tool.'
-    instructions.push(
-      `${TOOL_PROMPT}\n${calling}\nTool choice: ${JSON.stringify(choice)}.\nAvailable tools:\n${JSON.stringify(tools.map((tool) => tool.function))}`,
-    )
-    const last = messages[messages.length - 1]
-    const lastText = last?.content?.find((part) => part.type === 'output_text')?.text
-    const afterToolResult = typeof lastText === 'string' && lastText.startsWith('{"tool_result"')
-    const reminder = last?.role === 'user' && afterToolResult ? REMINDER_AFTER_TOOL : REMINDER_FIRST_TURN
+    const definitions = JSON.stringify(tools.map(tool => tool.function))
+    const directFlash = FLASH_41_MODEL_IDS.includes(body.model) && !runners.length && !images.length
+    const contract = compactRunner ? RUNNER_PROMPT : directFlash ? FLASH_TOOLS : TOOL_PROMPT
+    const header = `${contract}\n${calling}`
+    const serial = body.parallel_tool_calls === false ? '\nReturn at most one tool call per turn. Wait for the result before sending another.' : ''
+    instructions.push(`${header}\nTool choice: ${JSON.stringify(choice)}.${serial}\nAvailable tools:\n${definitions}`)
+    const checkCompletion = directFlash && body.model === 'deepseek-v4-1-flash-1214' && !forced
+    const reminder = lastRole !== 'tool' ? REMINDER_FIRST_TURN : checkCompletion ? FLASH_AFTER_TOOL : REMINDER_AFTER_TOOL
+    const hint = deepseek && Array.isArray(required) && required.includes('description')
+      ? ' For run_code, include all required arguments (' + required.join(', ') + ') in the JSON tool_calls array. Never invoke a native tool.'
+      : ''
+    const format = compactRunner
+      ? 'Reply only in JSON. For action use tool_calls with name, description and code. Never call native functions.'
+      : `(format reminder) ${reminder}${hint}`
     messages.push({
       id: randomUUID(),
       type: 'message',
       status: 'completed',
       role: 'user',
-      content: [{ type: 'output_text', text: `(format reminder) ${reminder}`, annotations: [] }],
+      content: [{ type: 'output_text', text: format, annotations: [] }],
     })
   }
 
@@ -584,6 +851,7 @@ export function toVeniceRequest(body) {
       clientTools: [],
       ...reasoningMode(body),
     },
+    shortenedResults: archived,
     toolNames: names,
     toolSchemas: new Map(tools.map((tool) => [tool.function.name, tool.function.parameters ?? {}])),
     emulatedTools: tools.length > 0,
@@ -947,6 +1215,7 @@ function buildCall(call) {
 export function extractEnvelopes(text) {
   const parts = []
   const tool_calls = []
+  const previousCalls = new Set()
   let sawEnvelope = false
   let brokenEnvelope = false
   let status
@@ -961,6 +1230,8 @@ export function extractEnvelopes(text) {
     }
     if (start > index) pending += text.slice(index, start)
     let end = scanObject(text, start)
+    const unbalanced = end < 0
+    let unfinishedPayload = false
     let slice = end > 0 ? text.slice(start, end) : ''
     let parsed = slice ? parseLoose(slice) : null
 
@@ -968,6 +1239,9 @@ export function extractEnvelopes(text) {
       // unclosed or misplaced brackets: read it structurally
       try {
         const lenient = readLenient(text, start)
+        // A missing outer ]} is recoverable. Three or more open containers
+        // mean EOF is still inside a call, possibly just after a nested field.
+        unfinishedPayload = lenient.unterminated || lenient.openAtEof > 2
         if (isEnvelope(lenient.value)) {
           parsed = lenient.value
           end = lenient.end
@@ -982,6 +1256,9 @@ export function extractEnvelopes(text) {
     if (isEnvelope(parsed)) parsed = unwrapNested(parsed)
     let piece = typeof parsed?.content === 'string' ? parsed.content.trim() : ''
     const region = slice || text.slice(start)
+    if (unbalanced && region.includes('"tool_calls"') && (unfinishedPayload || !/[}\]]\s*$/.test(region))) {
+      return { content: cleanLeakedEnvelope(region), tool_calls: [], sawEnvelope: true, brokenEnvelope: true, truncated: true }
+    }
     const looksLikeEnvelope = parsed !== null || region.includes('"tool_calls"')
 
     if (looksLikeEnvelope && !Array.isArray(parsed?.tool_calls) && !piece) {
@@ -1022,10 +1299,17 @@ export function extractEnvelopes(text) {
     if (piece) parts.push(piece)
 
     const rawCalls = calls ?? parsed.tool_calls ?? []
+    const batch = []
     for (const call of rawCalls) {
       const built = buildCall(call)
-      if (built) tool_calls.push(built)
+      if (!built) continue
+      // A model may repeat the same envelope after a paragraph. Do not replay
+      // identical actions across envelopes. Explicit repeats in one array stay.
+      const signature = JSON.stringify(built.function)
+      if (!previousCalls.has(signature)) tool_calls.push(built)
+      batch.push(signature)
     }
+    for (const signature of batch) previousCalls.add(signature)
     index = end > 0 ? end : text.length
   }
 
@@ -1049,6 +1333,7 @@ export function extractEnvelopes(text) {
  */
 export function parseToolReply(text) {
   const envelope = extractEnvelopes(text)
+  if (envelope.truncated) return { ...envelope, tool_calls: null }
   if (!envelope.sawEnvelope) {
     return {
       content: envelope.brokenEnvelope ? envelope.content : stripToolMarkup(text.trim()),
@@ -1087,6 +1372,22 @@ function repairBarePayload(args, schema) {
   // and drop `content`, which no schema declares.
   const { content, ...rest } = args
   return { ...rest, [required[0]]: content }
+}
+
+// Check unambiguous JSON types only. The client remains responsible for
+// full schema validation (refs, combinators and application constraints).
+function matchesType(value, type) {
+  if (Array.isArray(type)) return type.some(t => matchesType(value, t))
+  switch (type) {
+    case 'null': return value === null
+    case 'object': return isPlainObject(value)
+    case 'array': return Array.isArray(value)
+    case 'integer': return Number.isInteger(value)
+    case 'number': return Number.isFinite(value)
+    case 'string':
+    case 'boolean': return typeof value === type
+    default: return true
+  }
 }
 
 /**
@@ -1140,8 +1441,36 @@ export function inspectCalls(message, schemas) {
           message.repaired.push(`${name}: bare payload -> ${schema.required[0]}`)
         }
         const required = Array.isArray(schema?.required) ? schema.required : []
-        const missing = required.filter((key) => !(key in args))
+        const description = schema?.properties?.description
+        if (name === 'run_code' && required.includes('description') && !Object.hasOwn(args, 'description')
+          && description?.type === 'string' && Object.keys(description).every(key => ['type', 'title', 'description'].includes(key))
+          && typeof args.code === 'string' && args.code.trim() && required.every(key => key === 'description' || Object.hasOwn(args, key))) {
+          args.description = 'Run code (description unavailable)'
+          call.function.arguments = JSON.stringify(args)
+          message.repaired.push('run_code: supplied missing description')
+        }
+        const missing = required.filter((key) => !Object.hasOwn(args, key))
         if (missing.length) problem = `${name}: missing required argument ${missing.map((key) => `"${key}"`).join(', ')}`
+        if (!problem && (schema?.properties || schema?.additionalProperties === false)) {
+          for (const [key, value] of Object.entries(args)) {
+            const declared = Object.hasOwn(schema.properties ?? {}, key)
+            if (!declared && schema.additionalProperties === false && !schema.patternProperties) {
+              problem = `${name}: unexpected argument "${key}"`
+              break
+            }
+            const field = declared ? schema.properties[key] : undefined
+            if (value === null && field?.nullable === true) continue
+            if (!matchesType(value, field?.type)) {
+              problem = `${name}: argument "${key}" must match type ${JSON.stringify(field.type)}`
+              break
+            }
+            if (field === false || (field && Object.hasOwn(field, 'const') && !isDeepStrictEqual(field.const, value)) ||
+                (Array.isArray(field?.enum) && !field.enum.some(option => isDeepStrictEqual(option, value)))) {
+              problem = `${name}: value for argument "${key}" is outside the declared choices`
+              break
+            }
+          }
+        }
       }
     }
     if (problem) {
@@ -1173,12 +1502,79 @@ export function countTokens(text) {
   return Math.max(1, Math.ceil(String(text).length / 4))
 }
 
+// Image tile estimation adapted from CanArslanDev c523720 (MIT).
+/** Width and height read from a PNG, JPEG, GIF or WebP header, or null. */
+export function imageDimensions(data) {
+  if (!Buffer.isBuffer(data) || !data.length) return null
+  if (data.length >= 24 && data.toString('latin1', 1, 4) === 'PNG') return { width: data.readUInt32BE(16), height: data.readUInt32BE(20) }
+  if (data.length >= 10 && data.toString('latin1', 0, 4) === 'GIF8') return { width: data.readUInt16LE(6), height: data.readUInt16LE(8) }
+  if (data.length >= 25 && data.toString('latin1', 0, 4) === 'RIFF' && data.toString('latin1', 8, 12) === 'WEBP') {
+    const chunk = data.toString('latin1', 12, 16)
+    if (chunk === 'VP8X' && data.length >= 30) return { width: 1 + data.readUIntLE(24, 3), height: 1 + data.readUIntLE(27, 3) }
+    if (chunk === 'VP8 ' && data.length >= 30) return { width: data.readUInt16LE(26) & 0x3fff, height: data.readUInt16LE(28) & 0x3fff }
+    if (chunk === 'VP8L') {
+      const bits = data.readUInt32LE(21)
+      return { width: (bits & 0x3fff) + 1, height: ((bits >> 14) & 0x3fff) + 1 }
+    }
+  }
+  if (data[0] === 0xff && data[1] === 0xd8) {
+    // walk the JPEG segments to the first start-of-frame marker
+    let offset = 2
+    while (offset + 9 <= data.length && data[offset] === 0xff) {
+      const marker = data[offset + 1]
+      if (marker === 0xff) { offset++; continue }
+      if (marker === 0xda || marker === 0xd9) break
+      const length = data.readUInt16BE(offset + 2)
+      if (length < 2) break
+      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+        return { width: data.readUInt16BE(offset + 7), height: data.readUInt16BE(offset + 5) }
+      }
+      offset += 2 + length
+    }
+  }
+  return null
+}
+
+/** Estimate for an image whose size cannot be read: a 1024x1024 picture. */
+export const UNKNOWN_IMAGE_TOKENS = 765
+
+/**
+ * Tokens for one image the model sees, from its pixel size and never from its
+ * bytes: metadata or compression change the bytes, not what the model reads.
+ * Venice reports no image tokens, so this follows the common tile estimate
+ * (fit in 2048x2048, short side to 768, 170 tokens per 512-pixel tile plus 85).
+ */
+export function imageTokens(data) {
+  const size = imageDimensions(data)
+  if (!size?.width || !size?.height) return UNKNOWN_IMAGE_TOKENS
+  let { width, height } = size
+  const fit = Math.min(1, 2048 / width, 2048 / height)
+  width *= fit
+  height *= fit
+  const short = Math.min(1, 768 / Math.min(width, height))
+  width *= short
+  height *= short
+  return 85 + 170 * Math.ceil(width / 512) * Math.ceil(height / 512)
+}
+
+// Estimate the mapped prompt, including system instructions and the actual
+// compacted history. The image bytes are already decoded and deduplicated.
+export function mappedPromptTokens(request, images = []) {
+  let tokens = countTokens(request.systemPrompt?.instructions)
+  for (const message of request.messages ?? []) {
+    tokens += 4
+    for (const part of message.content ?? []) tokens += countTokens(part.text)
+  }
+  for (const image of images) tokens += imageTokens(image.data)
+  return tokens
+}
+
 /**
  * Incremental SSE frame reader for the Venice stream: `event:`/`data:` lines,
  * `:` comments as keepalives, `[DONE]` terminator.
  */
 export function sseReader() {
-  const decoder = new TextDecoder()
+  const decoder = new TextDecoder('utf-8', { fatal: true })
   let buffer = ''
   let event = ''
   let data = []
@@ -1198,8 +1594,10 @@ export function sseReader() {
       try {
         value = JSON.parse(raw)
       } catch {
-        return null
+        // Losing a single delta may change a path, amount or command.
+        return { type: 'error', message: 'Malformed upstream SSE data' }
       }
+      if (!value || typeof value !== 'object') return { type: 'error', message: 'Malformed upstream SSE data' }
       return { ...value, type: type || value.type }
     }
     if (line.startsWith(':')) return null
@@ -1230,6 +1628,7 @@ export function sseReader() {
         buffer = ''
         if (event) out.push(event)
       }
+      if (done && data.length) out.push(flushLine(''))
       return out
     },
   }

@@ -6,6 +6,7 @@
  */
 import path from 'node:path'
 import os from 'node:os'
+import { DEFAULT_SMALL_MODEL, FLASH_41_MODEL_IDS } from './models.mjs'
 
 const home = os.homedir()
 
@@ -57,14 +58,21 @@ export const dumpFile = process.env.VENICE_WEB_DUMP
  */
 export const transport = process.env.VENICE_WEB_TRANSPORT ?? 'auto'
 
+// Leave this unset for per-model routing. An explicit selection also applies
+// to the judge and disables cross-route fallback.
+const chatRoute = process.env.VENICE_WEB_CHAT_ROUTE
+export const chatRouteOverride = ['agent', 'classic'].includes(chatRoute) ? chatRoute : undefined
+
 /**
  * The judge: a second model call that decides whether a reply without tool
  * calls may end the turn (see emulate.mjs `buildJudgeRequest`). `VENICE_WEB_JUDGE=0`
  * turns it off; `VENICE_WEB_JUDGE_MODEL` picks the model (an empty value means the
- * request's own model). Qwen 3.5 35B A3B was the most accurate of four measured
- * candidates (docs/PROTOCOL.md §4.7). A judge that fails or times out never blocks
- * the reply.
+ * request's own model). Flash V4.1 uses the requested model by default so a
+ * tool turn stays on one provider route. A judge failure keeps the reply.
  */
 export const judgeEnabled = process.env.VENICE_WEB_JUDGE !== '0'
-export const judgeModel = process.env.VENICE_WEB_JUDGE_MODEL ?? 'qwen3-5-35b-a3b'
+export function judgeModelFor(requested, override = process.env.VENICE_WEB_JUDGE_MODEL) {
+  if (override != null) return override || requested
+  return FLASH_41_MODEL_IDS.includes(requested) ? requested : DEFAULT_SMALL_MODEL
+}
 export const judgeTimeoutMs = Number(process.env.VENICE_WEB_JUDGE_TIMEOUT ?? 45_000)

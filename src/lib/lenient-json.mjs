@@ -34,6 +34,7 @@ class Reader {
   constructor(text, start) {
     this.text = text
     this.pos = start
+    this.openAtEof = 0
   }
 
   peek() {
@@ -132,7 +133,8 @@ class Reader {
       out += char
       this.pos++
     }
-    return out // unterminated: the end of input closes it
+    this.unterminated = true
+    return out // Preserve tolerant text extraction, but flag truncated actions.
   }
 
   /** Reads object members into `target` (which may be an object reopened by `array()`). */
@@ -141,7 +143,10 @@ class Reader {
     for (;;) {
       this.skipBlank()
       const char = this.peek()
-      if (char === undefined) return target
+      if (char === undefined) {
+        this.openAtEof++
+        return target
+      }
       if (char === '}') {
         this.pos++
         return target
@@ -167,7 +172,10 @@ class Reader {
     for (;;) {
       this.skipBlank()
       const char = this.peek()
-      if (char === undefined) return out
+      if (char === undefined) {
+        this.openAtEof++
+        return out
+      }
       if (char === ']') {
         this.pos++
         return out
@@ -197,13 +205,14 @@ class Reader {
 /**
  * Reads one JSON value starting at `start` (which must be `{` or `[`).
  *
- * @returns {{ value: unknown, end: number }} `end` is the index just past what was consumed
+ * @returns {{ value: unknown, end: number, unterminated?: boolean, openAtEof?: number }} `end` is the index just past what was consumed
  * @throws {SyntaxError} when the text is not JSON-shaped at all
  */
 export function readLenient(text, start = 0) {
   const reader = new Reader(text, start)
   const value = reader.value()
-  return { value, end: reader.pos }
+  return { value, end: reader.pos, ...(reader.unterminated && { unterminated: true }),
+    ...(reader.openAtEof && { openAtEof: reader.openAtEof }) }
 }
 
 /** Parses `text` as one lenient JSON value, or returns `undefined`. */
