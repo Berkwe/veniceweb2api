@@ -60,18 +60,22 @@ export function samplingOptions(body = {}, model = {}) {
  */
 export function mergeRuns(prompt) {
   const out = []
-  for (const message of prompt) {
-    const last = out.at(-1)
-    if (last && !last.isFile && !message.isFile && last.role === message.role) {
-      const imagePath = [...(last.imagePath ?? []), ...(message.imagePath ?? [])]
-      out[out.length - 1] = {
-        role: last.role,
-        content: [last.content, message.content].filter(Boolean).join('\n\n'),
-        ...(imagePath.length ? { imagePath } : {}),
-      }
+  for (let i = 0; i < prompt.length;) {
+    const first = prompt[i++]
+    if (first.isFile || i === prompt.length || prompt[i].isFile || prompt[i].role !== first.role) {
+      out.push(first)
       continue
     }
-    out.push(message)
+    // Join once. Rejoining a growing history for every adjacent tool result
+    // copies the entire prefix repeatedly when an agent reads many files.
+    const parts = first.content ? [first.content] : []
+    const imagePath = [...(first.imagePath ?? [])]
+    while (i < prompt.length && !prompt[i].isFile && prompt[i].role === first.role) {
+      const message = prompt[i++]
+      if (message.content) parts.push(message.content)
+      if (message.imagePath) for (const image of message.imagePath) imagePath.push(image)
+    }
+    out.push({ role: first.role, content: parts.join('\n\n'), ...(imagePath.length ? { imagePath } : {}) })
   }
   return out
 }
@@ -211,13 +215,15 @@ export function classicReader() {
 
   return {
     feed(chunk, done) {
-      buffer += decoder.decode(chunk ?? new Uint8Array(), { stream: !done })
+      const text = decoder.decode(chunk ?? undefined, { stream: !done })
       const out = []
-      let index
-      while ((index = buffer.indexOf('\n')) >= 0) {
-        out.push(...translate(buffer.slice(0, index)))
-        buffer = buffer.slice(index + 1)
+      let start = 0, index
+      while ((index = text.indexOf('\n', start)) >= 0) {
+        out.push(...translate(buffer + text.slice(start, index)))
+        buffer = ''
+        start = index + 1
       }
+      buffer += text.slice(start)
       if (done) {
         if (buffer) out.push(...translate(buffer))
         buffer = ''

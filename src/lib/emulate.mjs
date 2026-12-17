@@ -1646,6 +1646,8 @@ export function mappedPromptTokens(request, images = []) {
 export function sseReader() {
   const decoder = new TextDecoder('utf-8', { fatal: true })
   let buffer = ''
+  let pendingCR = false
+  const newline = /\r\n|\r|\n/g
   let event = ''
   let data = []
 
@@ -1682,17 +1684,22 @@ export function sseReader() {
 
   return {
     feed(chunk, done) {
-      buffer += decoder.decode(chunk ?? new Uint8Array(), { stream: !done })
+      // Scan each decoded character once, even when a large JSON event
+      // arrives in many small chunks. Defer a lone CR until LF is known.
+      const text = (pendingCR ? '\r' : '') + decoder.decode(chunk ?? undefined, { stream: !done })
       const out = []
-      let match
-      while ((match = /\r\n|\r|\n/.exec(buffer))) {
-        // Keep a trailing CR until the next chunk so CRLF stays distinguishable.
-        if (!done && match[0] === '\r' && match.index === buffer.length - 1) break
-        const line = buffer.slice(0, match.index)
-        buffer = buffer.slice(match.index + match[0].length)
+      pendingCR = !done && text.endsWith('\r')
+      newline.lastIndex = 0
+      let start = 0, match
+      while ((match = newline.exec(text))) {
+        if (pendingCR && match.index === text.length - 1) break
+        const line = buffer + text.slice(start, match.index)
+        buffer = ''
+        start = newline.lastIndex
         const event = flushLine(line)
         if (event) out.push(event)
       }
+      buffer += text.slice(start, pendingCR ? -1 : undefined)
       if (done && buffer) {
         const event = flushLine(buffer)
         buffer = ''
