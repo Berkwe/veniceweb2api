@@ -165,6 +165,11 @@ export function curlFetch(url, { method = 'GET', headers, body, signal, caFile }
     // Explicit custom trust also works with Windows Schannel, which ignores
     // CURL_CA_BUNDLE. Never disable TLS verification.
     if (caFile) args.push('--cacert', caFile)
+    // Only the large, non-streaming catalogue benefits from transfer
+    // compression. Leave incremental inference frames unbuffered.
+    if (method === 'GET' && new URL(url).pathname === '/api/app/models' && /\blibz\b/.test(curlVersion)) {
+      args.push('--compressed')
+    }
     if (userAgent) args.push('-A', userAgent)
     if (body != null) args.push('--data-binary', '@-')
     args.push(url)
@@ -178,6 +183,7 @@ export function curlFetch(url, { method = 'GET', headers, body, signal, caFile }
       if (done || !controller) return
       try {
         controller.enqueue(new Uint8Array(data))
+        if (controller.desiredSize <= 0) child.stdout.pause()
       } catch {
         done = true
       }
@@ -200,6 +206,9 @@ export function curlFetch(url, { method = 'GET', headers, body, signal, caFile }
     const onAbort = () => {
       child.kill()
       fail(signal.reason ?? new Error('aborted'))
+      // stdout can be paused while a slow client is reading. Drain the pipe
+      // after cancellation so the child can reach close and release its handles.
+      child.stdout.resume()
     }
     signal?.addEventListener('abort', onAbort, { once: true })
 
@@ -233,13 +242,17 @@ export function curlFetch(url, { method = 'GET', headers, body, signal, caFile }
       const readable = new ReadableStream({
         start(c) {
           controller = c
-          if (parsed.rest.length) c.enqueue(new Uint8Array(parsed.rest))
+          if (parsed.rest.length) push(parsed.rest)
+        },
+        pull() {
+          if (!done) child.stdout.resume()
         },
         cancel() {
           done = true
           child.kill()
+          child.stdout.resume()
         },
-      })
+      }, new ByteLengthQueuingStrategy({ highWaterMark: 256 * 1024 }))
       resolve(new Response(nullBody ? null : readable, { status: parsed.status, headers: parsed.headers }))
     })
 
@@ -255,7 +268,7 @@ export function curlFetch(url, { method = 'GET', headers, body, signal, caFile }
         } catch {
           /* already closed or errored */
         }
-      } else fail(new Error(`curl exited with code ${code}${stderr ? `: ${stderr.trim()}` : ''}`))
+      } else fail(Object.assign(new Error(`curl exited with code ${code}${stderr ? `: ${stderr.trim()}` : ''}`), { curlCode: code }))
     })
   })
 }

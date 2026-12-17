@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { gzipSync } from 'node:zlib'
 import { curlFetch, findCurl, headerLines, isCloudflareBlock, parseHead, tlsArgsFor, writeHeaderFile } from '../src/lib/curl.mjs'
 
 test('a pre-aborted request rejects before headers or temporary files are touched', async () => {
@@ -80,6 +81,15 @@ test('curlFetch hands headers and body to curl and streams the answer back', asy
   if (!findCurl()) return t.skip('curl is not installed')
   const dir = mkdtempSync(path.join(tmpdir(), 'venice-web-test-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
+  // A live proxy can create unrelated temporary files at the same time.
+  // Restrict the cleanup assertion to this test's own temporary directory.
+  const variable = process.platform === 'win32' ? 'TEMP' : 'TMPDIR'
+  const old = process.env[variable]
+  process.env[variable] = dir
+  t.after(() => {
+    if (old === undefined) delete process.env[variable]
+    else process.env[variable] = old
+  })
   let openssl
   const candidates = ['openssl', ...(process.platform === 'win32' ? [
     `${process.env.ProgramFiles}/Git/usr/bin/openssl.exe`,
@@ -107,7 +117,15 @@ test('curlFetch hands headers and body to curl and streams the answer back', asy
 
   const server = https.createServer(
     { key: readFileSync(path.join(dir, 'key.pem')), cert: readFileSync(path.join(dir, 'cert.pem')) },
-      (req, res) => {
+    (req, res) => {
+      if (req.url === '/api/app/models') {
+        const body = Buffer.from(JSON.stringify({ catalogue: 'sample'.repeat(200000) }))
+        if (/gzip/.test(req.headers['accept-encoding'])) {
+          res.setHeader('content-encoding', 'gzip')
+          res.end(gzipSync(body))
+        } else res.end(body)
+        return
+      }
       if (req.url === '/slow') {
         res.writeHead(200, { 'content-type': 'text/plain' })
         res.flushHeaders()
@@ -140,6 +158,19 @@ test('curlFetch hands headers and body to curl and streams the answer back', asy
   assert.equal(echo.headers.authorization, 'Bearer secret')
   assert.equal(echo.headers['user-agent'], 'UA/1')
   assert.equal(echo.headers.expect, undefined)
+  const catalogue = await curlFetch(`https://127.0.0.1:${server.address().port}/api/app/models`, {
+    caFile: path.join(dir, 'cert.pem'),
+  })
+  // Let stdout fill beyond its high water mark before starting the reader.
+  await new Promise(resolve => setTimeout(resolve, 50))
+  assert.equal((await catalogue.json()).catalogue.length, 1200000)
+  const pausedAbort = new AbortController()
+  const paused = await curlFetch(`https://127.0.0.1:${server.address().port}/api/app/models`, {
+    signal: pausedAbort.signal, caFile: path.join(dir, 'cert.pem'),
+  })
+  await new Promise(resolve => setTimeout(resolve, 50))
+  pausedAbort.abort()
+  await assert.rejects(paused.text(), { name: 'AbortError' })
   assert.equal(echo.body, '{"hello":"world"}')
   // the user agent comes before the extra headers, where curl puts `-A`
   const names = echo.rawHeaders.filter((_, index) => index % 2 === 0).map((name) => name.toLowerCase())
