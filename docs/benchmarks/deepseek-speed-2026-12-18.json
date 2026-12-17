@@ -1,0 +1,2112 @@
+{
+  "package": "opencode-venice-web",
+  "version": "0.1.5",
+  "dateLocal": "2026-12-18",
+  "timeZone": "Europe/Istanbul",
+  "sourceHashAlgorithm": "SHA-256 of sorted src-relative path, space and LF-normalized SHA-256 per line, joined with LF, no terminal LF",
+  "releaseSource": "d511bc48ded438e3cf15200a06b29c8c051be0ca7df71c4b52929bed8e2c188b",
+  "beforeSource": "af5d899db4c28fe82de8e1f562fc789599cd24906d7da30678ba7384c62fd562",
+  "offline": {
+    "windows-node26.15.0": {
+      "tests": 377,
+      "pass": 375,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 2,
+      "todo": 0
+    },
+    "alpine-qemu-node24.24.0": {
+      "tests": 377,
+      "pass": 372,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 5,
+      "todo": 0
+    },
+    "load": {
+      "count": 3000,
+      "clients": 16,
+      "score": {
+        "classic": 300,
+        "agent": 300,
+        "tool": 300,
+        "direct": 300,
+        "pair": 300,
+        "truncated": 300,
+        "badType": 300,
+        "rate": 300,
+        "corrupt": 300,
+        "wrongModel": 300
+      },
+      "invocations": 3600,
+      "uniqueIds": 3000,
+      "elapsedMs": 1975,
+      "medianMs": 9,
+      "p95Ms": 18,
+      "maxRssMiB": 175,
+      "failed": 0,
+      "examples": []
+    },
+    "stream": {
+      "mode": "full",
+      "heartbeatMs": 15000,
+      "headersTimeoutMs": 60000,
+      "idleMs": 120000,
+      "elapsedMs": 120078,
+      "outcomes": [
+        {
+          "test": "late-success",
+          "headersMs": 15036,
+          "endMs": 36043,
+          "keepalives": 2,
+          "done": 1
+        },
+        {
+          "test": "late-rate",
+          "headersMs": 15036,
+          "endMs": 36043,
+          "keepalives": 2,
+          "done": 0
+        },
+        {
+          "test": "idle",
+          "headersMs": 15037,
+          "endMs": 120045,
+          "keepalives": 7,
+          "done": 0
+        },
+        {
+          "test": "disconnect",
+          "headersMs": 15037,
+          "endMs": 15039,
+          "keepalives": 1,
+          "done": 0
+        },
+        {
+          "test": "fragmented",
+          "headersMs": 15039,
+          "endMs": 52541,
+          "keepalives": 3,
+          "done": 1
+        },
+        {
+          "test": "no-headers",
+          "headersMs": 15039,
+          "endMs": 60032,
+          "keepalives": 3,
+          "done": 0
+        }
+      ],
+      "cancelled": [
+        "disconnect",
+        "idle"
+      ],
+      "followUpPass": 32,
+      "attempts": 38
+    },
+    "literalRepair": {
+      "cases": 1000,
+      "changedBefore": 945,
+      "changedAfter": 0
+    },
+    "concurrentPreparation": [
+      {
+        "requests": 1,
+        "before": 1,
+        "after": 1,
+        "distinctDispatches": 1
+      },
+      {
+        "requests": 8,
+        "before": 8,
+        "after": 1,
+        "distinctDispatches": 8
+      },
+      {
+        "requests": 32,
+        "before": 32,
+        "after": 1,
+        "distinctDispatches": 32
+      }
+    ],
+    "cpuMedianOf14": [
+      {
+        "case": "classic/10/1600/200",
+        "beforeMs": 0.78786,
+        "afterMs": 0.73564,
+        "factor": 1.071
+      },
+      {
+        "case": "classic/120/400/4096",
+        "beforeMs": 0.20433,
+        "afterMs": 0.19148,
+        "factor": 1.067
+      },
+      {
+        "case": "classic/32768/8/512",
+        "beforeMs": 1.56166,
+        "afterMs": 0.35775,
+        "factor": 4.365
+      },
+      {
+        "case": "classic/524288/1/1024",
+        "beforeMs": 22.93375,
+        "afterMs": 0.73505,
+        "factor": 31.2
+      },
+      {
+        "case": "agent/10/1600/200",
+        "beforeMs": 1.52364,
+        "afterMs": 1.37397,
+        "factor": 1.109
+      },
+      {
+        "case": "agent/120/400/4096",
+        "beforeMs": 0.3526,
+        "afterMs": 0.33701,
+        "factor": 1.046
+      },
+      {
+        "case": "agent/32768/8/512",
+        "beforeMs": 5.0061,
+        "afterMs": 0.41073,
+        "factor": 12.188
+      },
+      {
+        "case": "agent/524288/1/1024",
+        "beforeMs": 26.65235,
+        "afterMs": 1.05525,
+        "factor": 25.257
+      },
+      {
+        "case": "merge/4/4096",
+        "beforeMs": 0.00452,
+        "afterMs": 0.00277,
+        "factor": 1.632
+      },
+      {
+        "case": "merge/400/4096",
+        "beforeMs": 50.7293,
+        "afterMs": 0.27855,
+        "factor": 182.119
+      },
+      {
+        "case": "merge/1200/512",
+        "beforeMs": 65.0192,
+        "afterMs": 0.09045,
+        "factor": 718.841
+      }
+    ],
+    "load10k": {
+      "count": 10000,
+      "clients": 24,
+      "score": {
+        "classic": 1000,
+        "agent": 1000,
+        "tool": 1000,
+        "direct": 1000,
+        "pair": 1000,
+        "truncated": 1000,
+        "badType": 1000,
+        "rate": 1000,
+        "corrupt": 1000,
+        "wrongModel": 1000
+      },
+      "invocations": 12000,
+      "uniqueIds": 10000,
+      "elapsedMs": 4499,
+      "medianMs": 10,
+      "p95Ms": 18,
+      "maxRssMiB": 198,
+      "failed": 0,
+      "examples": []
+    },
+    "before10k": {
+      "count": 10000,
+      "clients": 24,
+      "score": {
+        "classic": 1000,
+        "agent": 1000,
+        "tool": 1000,
+        "direct": 1000,
+        "pair": 1000,
+        "truncated": 0,
+        "badType": 0,
+        "rate": 1000,
+        "corrupt": 0,
+        "wrongModel": 1000
+      },
+      "invocations": 10000,
+      "uniqueIds": 10000,
+      "elapsedMs": 3399,
+      "medianMs": 8,
+      "p95Ms": 13,
+      "maxRssMiB": 195,
+      "failed": 3000
+    }
+  },
+  "harness": [
+    {
+      "variant": "initial",
+      "source": "af5d899db4c28fe82de8e1f562fc789599cd24906d7da30678ba7384c62fd562",
+      "model": "deepseek-v4-1-flash-1214",
+      "task": "balanced-match",
+      "cli": "0.3.0-rc.2",
+      "duration": 9852,
+      "firstAt": 2056,
+      "operations": [
+        {
+          "tool": "read",
+          "ok": true
+        },
+        {
+          "tool": "write",
+          "ok": true
+        }
+      ],
+      "completed": true,
+      "changed": [
+        "index.js"
+      ],
+      "promptSHA256": "2e7e33ef520ae4e8ac1d699e6e43a8458e6186f243de9e8d37f0fb9653062941",
+      "passed": 14,
+      "requests": 3,
+      "headersMs": [
+        778,
+        879,
+        815
+      ],
+      "httpAndStreamErrors": 0,
+      "judgeErrors": 0,
+      "retries": 0,
+      "nativeLoops": 0
+    },
+    {
+      "variant": "stable1",
+      "source": "b822a013d860e3afbc158b84f6612f4f34f5d59952c9b3ab375e3cc875b0086e",
+      "model": "deepseek-v4-1-flash-1214",
+      "task": "balanced-match",
+      "cli": "0.3.0-rc.2",
+      "duration": 8597,
+      "firstAt": 2017,
+      "operations": [
+        {
+          "tool": "read",
+          "ok": true
+        },
+        {
+          "tool": "write",
+          "ok": true
+        }
+      ],
+      "completed": true,
+      "changed": [
+        "index.js"
+      ],
+      "promptSHA256": "2e7e33ef520ae4e8ac1d699e6e43a8458e6186f243de9e8d37f0fb9653062941",
+      "passed": 14,
+      "requests": 3,
+      "headersMs": [
+        697,
+        1090,
+        3053
+      ],
+      "httpAndStreamErrors": 0,
+      "judgeErrors": 0,
+      "retries": 0,
+      "nativeLoops": 0
+    },
+    {
+      "variant": "stable1",
+      "source": "b822a013d860e3afbc158b84f6612f4f34f5d59952c9b3ab375e3cc875b0086e",
+      "model": "deepseek-v4-1-flash-uncensored",
+      "task": "balanced-match",
+      "cli": "0.3.0-rc.2",
+      "duration": 21927,
+      "firstAt": 5349,
+      "operations": [
+        {
+          "tool": "glob",
+          "ok": true
+        },
+        {
+          "tool": "read",
+          "ok": true
+        },
+        {
+          "tool": "read",
+          "ok": true
+        },
+        {
+          "tool": "write",
+          "ok": true
+        }
+      ],
+      "completed": true,
+      "changed": [
+        "index.js"
+      ],
+      "promptSHA256": "2e7e33ef520ae4e8ac1d699e6e43a8458e6186f243de9e8d37f0fb9653062941",
+      "passed": 14,
+      "requests": 5,
+      "headersMs": [
+        517,
+        1363,
+        558,
+        510,
+        2349
+      ],
+      "httpAndStreamErrors": 0,
+      "judgeErrors": 0,
+      "retries": 3,
+      "nativeLoops": 3
+    },
+    {
+      "variant": "initial",
+      "source": "af5d899db4c28fe82de8e1f562fc789599cd24906d7da30678ba7384c62fd562",
+      "model": "deepseek-v4-1-flash-uncensored",
+      "task": "balanced-match",
+      "cli": "0.3.0-rc.2",
+      "duration": 29163,
+      "firstAt": 18089,
+      "operations": [
+        {
+          "tool": "read",
+          "ok": true
+        },
+        {
+          "tool": "apply_patch",
+          "ok": true
+        },
+        {
+          "tool": "read",
+          "ok": true
+        }
+      ],
+      "completed": true,
+      "changed": [
+        "index.js"
+      ],
+      "promptSHA256": "2e7e33ef520ae4e8ac1d699e6e43a8458e6186f243de9e8d37f0fb9653062941",
+      "passed": 14,
+      "requests": 4,
+      "headersMs": [
+        411,
+        387,
+        390,
+        380
+      ],
+      "httpAndStreamErrors": 0,
+      "judgeErrors": 0,
+      "retries": 2,
+      "nativeLoops": 1
+    },
+    {
+      "variant": "release015",
+      "source": "d511bc48ded438e3cf15200a06b29c8c051be0ca7df71c4b52929bed8e2c188b",
+      "model": "deepseek-v4-1-flash-1214",
+      "task": "balanced-match",
+      "cli": "0.3.0-rc.2",
+      "duration": 8385,
+      "firstAt": 1978,
+      "operations": [
+        {
+          "tool": "read",
+          "ok": true
+        },
+        {
+          "tool": "apply_patch",
+          "ok": true
+        },
+        {
+          "tool": "read",
+          "ok": true
+        },
+        {
+          "tool": "apply_patch",
+          "ok": true
+        }
+      ],
+      "completed": true,
+      "changed": [
+        "index.js"
+      ],
+      "promptSHA256": "2e7e33ef520ae4e8ac1d699e6e43a8458e6186f243de9e8d37f0fb9653062941",
+      "passed": 14,
+      "requests": 5,
+      "headersMs": [
+        734,
+        800,
+        831,
+        963,
+        1055
+      ],
+      "httpAndStreamErrors": 0,
+      "judgeErrors": 0,
+      "retries": 0,
+      "nativeLoops": 0
+    },
+    {
+      "variant": "release015",
+      "source": "d511bc48ded438e3cf15200a06b29c8c051be0ca7df71c4b52929bed8e2c188b",
+      "model": "deepseek-v4-1-flash-uncensored",
+      "task": "balanced-match",
+      "cli": "0.3.0-rc.2",
+      "duration": 21269,
+      "firstAt": 2827,
+      "operations": [
+        {
+          "tool": "glob",
+          "ok": true
+        },
+        {
+          "tool": "read",
+          "ok": true
+        },
+        {
+          "tool": "read",
+          "ok": true
+        },
+        {
+          "tool": "apply_patch",
+          "ok": true
+        },
+        {
+          "tool": "edit",
+          "ok": true
+        },
+        {
+          "tool": "read",
+          "ok": true
+        }
+      ],
+      "completed": true,
+      "changed": [
+        "index.js"
+      ],
+      "promptSHA256": "2e7e33ef520ae4e8ac1d699e6e43a8458e6186f243de9e8d37f0fb9653062941",
+      "passed": 14,
+      "requests": 7,
+      "headersMs": [
+        364,
+        415,
+        407,
+        381,
+        424,
+        472,
+        391
+      ],
+      "httpAndStreamErrors": 0,
+      "judgeErrors": 0,
+      "retries": 2,
+      "nativeLoops": 2
+    }
+  ],
+  "developmentRuns": {
+    "f-deferred": {
+      "model": "1214",
+      "dataset": "tools/validation",
+      "mode": "tasks",
+      "plan": "33fceba15cf7d3c38f8b2215e02ec380eb31837b0e0b047b6752fcba83270013",
+      "driverCaptured": true,
+      "results": {
+        "initial": {
+          "n": 6,
+          "pass": 4,
+          "hidden": 70,
+          "first": 1352.5,
+          "p95first": 10791,
+          "elapsed": 8790.5,
+          "p95": 18009,
+          "sum": 60334,
+          "turns": 31,
+          "calls": 32,
+          "errors": 0,
+          "retries": 0,
+          "loops": 0,
+          "judges": 6,
+          "judgeErrors": 0,
+          "http_errors": 0,
+          "stream_errors": 0,
+          "failures": {},
+          "firstUp": 945,
+          "headers": 944,
+          "map": 1,
+          "visible": 24287,
+          "finalChars": 689.5,
+          "bad": 1,
+          "routes": {
+            "classic": 31
+          },
+          "hiddenTotal": 72,
+          "runnerScripts": 0,
+          "runnerErrors": 0
+        },
+        "routeideas": {
+          "n": 6,
+          "pass": 4,
+          "hidden": 70,
+          "first": 682.5,
+          "p95first": 4310,
+          "elapsed": 8359.5,
+          "p95": 12489,
+          "sum": 52964,
+          "turns": 30,
+          "calls": 31,
+          "errors": 0,
+          "retries": 0,
+          "loops": 0,
+          "judges": 6,
+          "judgeErrors": 0,
+          "http_errors": 0,
+          "stream_errors": 0,
+          "failures": {},
+          "firstUp": 864.0,
+          "headers": 863.5,
+          "map": 1.0,
+          "visible": 23998,
+          "finalChars": 597.0,
+          "bad": 1,
+          "routes": {
+            "classic": 30
+          },
+          "hiddenTotal": 72,
+          "runnerScripts": 0,
+          "runnerErrors": 0
+        },
+        "paired": {
+          "both": {
+            "n": 4,
+            "wins": 2,
+            "speed": 0.954,
+            "totalSpeed": 1.188,
+            "diff": 475.5
+          },
+          "all": {
+            "n": 6,
+            "wins": 3,
+            "speed": 0.954,
+            "totalSpeed": 1.139,
+            "diff": 475.5
+          },
+          "first": {
+            "n": 6,
+            "wins": 4,
+            "speed": 1.167,
+            "totalSpeed": 2.145,
+            "diff": -107.0
+          },
+          "firstEdit": {
+            "n": 6,
+            "wins": 3,
+            "speed": 1.014,
+            "totalSpeed": 1.353,
+            "diff": 16.0
+          }
+        }
+      }
+    },
+    "f-edit-1": {
+      "model": "1214",
+      "dataset": "tools/validation",
+      "mode": "tasks",
+      "plan": "7cdf8e5659dfd9a739196a1db5a1bb046aab94259219fefcd337826c1d9425b8",
+      "driverCaptured": false,
+      "results": {
+        "initial": {
+          "n": 6,
+          "pass": 4,
+          "hidden": 66,
+          "first": 694.5,
+          "p95first": 836,
+          "elapsed": 10761.5,
+          "p95": 44698,
+          "sum": 96614,
+          "turns": 35,
+          "calls": 38,
+          "errors": 0,
+          "retries": 0,
+          "loops": 0,
+          "judges": 6,
+          "judgeErrors": 0,
+          "http_errors": 0,
+          "stream_errors": 0,
+          "failures": {},
+          "firstUp": 987,
+          "headers": 987,
+          "map": 0,
+          "visible": 23842,
+          "finalChars": 718.0,
+          "bad": 3,
+          "routes": {
+            "classic": 35
+          },
+          "hiddenTotal": 72,
+          "runnerScripts": 0,
+          "runnerErrors": 0
+        },
+        "focused": {
+          "n": 6,
+          "pass": 2,
+          "hidden": 63,
+          "first": 1066.0,
+          "p95first": 2382,
+          "elapsed": 8067.5,
+          "p95": 11520,
+          "sum": 52123,
+          "turns": 29,
+          "calls": 31,
+          "errors": 0,
+          "retries": 0,
+          "loops": 0,
+          "judges": 6,
+          "judgeErrors": 0,
+          "http_errors": 0,
+          "stream_errors": 0,
+          "failures": {},
+          "firstUp": 956,
+          "headers": 955,
+          "map": 1,
+          "visible": 24752,
+          "finalChars": 553.0,
+          "bad": 1,
+          "routes": {
+            "classic": 29
+          },
+          "hiddenTotal": 72,
+          "runnerScripts": 0,
+          "runnerErrors": 0
+        },
+        "paired": {
+          "both": {
+            "n": 2,
+            "wins": 1,
+            "speed": 1.625,
+            "totalSpeed": 1.679,
+            "diff": -4790.5
+          },
+          "all": {
+            "n": 6,
+            "wins": 3,
+            "speed": 1.048,
+            "totalSpeed": 1.854,
+            "diff": -548.0
+          },
+          "first": {
+            "n": 6,
+            "wins": 1,
+            "speed": 0.691,
+            "totalSpeed": 0.593,
+            "diff": 329.5
+          },
+          "firstEdit": {
+            "n": 6,
+            "wins": 3,
+            "speed": 0.97,
+            "totalSpeed": 1.394,
+            "diff": 226.5
+          }
+        }
+      }
+    },
+    "f-ptc-1": {
+      "model": "1214",
+      "dataset": "tools/ptc",
+      "mode": "tasks",
+      "plan": "5529088cea96a3090ee78b6a6c6bf5560354bd2ddc189ab0d86a97cd0435f774",
+      "driverCaptured": true,
+      "results": {
+        "initial": {
+          "n": 6,
+          "pass": 4,
+          "hidden": 70,
+          "first": 835.5,
+          "p95first": 3127,
+          "elapsed": 11451.5,
+          "p95": 32275,
+          "sum": 77777,
+          "turns": 40,
+          "calls": 56,
+          "errors": 0,
+          "retries": 0,
+          "loops": 0,
+          "judges": 6,
+          "judgeErrors": 0,
+          "http_errors": 0,
+          "stream_errors": 0,
+          "failures": {},
+          "firstUp": 856.5,
+          "headers": 856.5,
+          "map": 1.0,
+          "visible": 41705,
+          "finalChars": 720.0,
+          "bad": 3,
+          "routes": {
+            "classic": 40
+          },
+          "hiddenTotal": 72,
+          "runnerScripts": 34,
+          "runnerErrors": 2
+        },
+        "ptcopt": {
+          "n": 6,
+          "pass": 5,
+          "hidden": 70,
+          "first": 1343.5,
+          "p95first": 2729,
+          "elapsed": 7049.0,
+          "p95": 13198,
+          "sum": 47185,
+          "turns": 27,
+          "calls": 37,
+          "errors": 0,
+          "retries": 0,
+          "loops": 0,
+          "judges": 6,
+          "judgeErrors": 0,
+          "http_errors": 0,
+          "stream_errors": 0,
+          "failures": {},
+          "firstUp": 832,
+          "headers": 832,
+          "map": 0,
+          "visible": 28771,
+          "finalChars": 508.0,
+          "bad": 2,
+          "routes": {
+            "classic": 27
+          },
+          "hiddenTotal": 72,
+          "runnerScripts": 21,
+          "runnerErrors": 3
+        },
+        "paired": {
+          "both": {
+            "n": 4,
+            "wins": 3,
+            "speed": 1.318,
+            "totalSpeed": 1.747,
+            "diff": -2106.0
+          },
+          "all": {
+            "n": 6,
+            "wins": 4,
+            "speed": 1.318,
+            "totalSpeed": 1.648,
+            "diff": -2106.0
+          },
+          "first": {
+            "n": 6,
+            "wins": 3,
+            "speed": 0.839,
+            "totalSpeed": 0.763,
+            "diff": 200.5
+          },
+          "firstEdit": {
+            "n": 6,
+            "wins": 4,
+            "speed": 1.018,
+            "totalSpeed": 0.873,
+            "diff": -79.5
+          }
+        }
+      }
+    },
+    "f-v2": {
+      "model": "1214",
+      "dataset": "tools/validation",
+      "mode": "tasks",
+      "plan": "117e564e649c6b0b9f07a18be5c5cc50096de15d2c50790f2918ebfd7a08030d",
+      "driverCaptured": true,
+      "results": {
+        "initial": {
+          "n": 6,
+          "pass": 3,
+          "hidden": 69,
+          "first": 1851.5,
+          "p95first": 3216,
+          "elapsed": 7780.5,
+          "p95": 18696,
+          "sum": 56472,
+          "turns": 30,
+          "calls": 33,
+          "errors": 0,
+          "retries": 0,
+          "loops": 0,
+          "judges": 6,
+          "judgeErrors": 0,
+          "http_errors": 0,
+          "stream_errors": 0,
+          "failures": {},
+          "firstUp": 1037.0,
+          "headers": 1037.0,
+          "map": 1.0,
+          "visible": 25749,
+          "finalChars": 724.5,
+          "bad": 0,
+          "routes": {
+            "classic": 30
+          },
+          "hiddenTotal": 72,
+          "runnerScripts": 0,
+          "runnerErrors": 0
+        },
+        "v2": {
+          "n": 6,
+          "pass": 3,
+          "hidden": 64,
+          "first": 685.5,
+          "p95first": 2403,
+          "elapsed": 6598.5,
+          "p95": 19563,
+          "sum": 50552,
+          "turns": 25,
+          "calls": 28,
+          "errors": 0,
+          "retries": 0,
+          "loops": 0,
+          "judges": 6,
+          "judgeErrors": 0,
+          "http_errors": 0,
+          "stream_errors": 0,
+          "failures": {},
+          "firstUp": 882,
+          "headers": 882,
+          "map": 1,
+          "visible": 20688,
+          "finalChars": 243.0,
+          "bad": 0,
+          "routes": {
+            "classic": 25
+          },
+          "hiddenTotal": 72,
+          "runnerScripts": 0,
+          "runnerErrors": 0
+        },
+        "paired": {
+          "both": {
+            "n": 2,
+            "wins": 1,
+            "speed": 0.948,
+            "totalSpeed": 0.946,
+            "diff": 368.0
+          },
+          "all": {
+            "n": 6,
+            "wins": 4,
+            "speed": 1.323,
+            "totalSpeed": 1.117,
+            "diff": -1774.5
+          },
+          "first": {
+            "n": 6,
+            "wins": 5,
+            "speed": 2.931,
+            "totalSpeed": 2.064,
+            "diff": -1227.0
+          },
+          "firstEdit": {
+            "n": 6,
+            "wins": 4,
+            "speed": 2.066,
+            "totalSpeed": 1.305,
+            "diff": -2363.5
+          }
+        }
+      }
+    },
+    "f-v3": {
+      "model": "1214",
+      "dataset": "tools/tune",
+      "mode": "tasks",
+      "plan": "d515f8e4998dd8c9e4fdb6d0084d49d7bdc4573f655f8b833108d2f3b5cc68b5",
+      "driverCaptured": true,
+      "results": {
+        "initial": {
+          "n": 6,
+          "pass": 3,
+          "hidden": 65,
+          "first": 1735.5,
+          "p95first": 3438,
+          "elapsed": 13972.5,
+          "p95": 62648,
+          "sum": 124682,
+          "turns": 45,
+          "calls": 45,
+          "errors": 1,
+          "retries": 1,
+          "loops": 0,
+          "judges": 5,
+          "judgeErrors": 0,
+          "http_errors": 0,
+          "stream_errors": 0,
+          "failures": {
+            "turn_limit": 1
+          },
+          "firstUp": 832.5,
+          "headers": 827,
+          "map": 1,
+          "visible": 36253,
+          "finalChars": 608.0,
+          "bad": 8,
+          "routes": {
+            "classic": 45
+          },
+          "hiddenTotal": 72,
+          "runnerScripts": 0,
+          "runnerErrors": 0
+        },
+        "v3": {
+          "n": 6,
+          "pass": 3,
+          "hidden": 61,
+          "first": 879.5,
+          "p95first": 2171,
+          "elapsed": 12737.0,
+          "p95": 30894,
+          "sum": 92786,
+          "turns": 36,
+          "calls": 36,
+          "errors": 0,
+          "retries": 1,
+          "loops": 0,
+          "judges": 5,
+          "judgeErrors": 0,
+          "http_errors": 0,
+          "stream_errors": 0,
+          "failures": {
+            "turn_limit": 1
+          },
+          "firstUp": 898,
+          "headers": 886.5,
+          "map": 0.0,
+          "visible": 22658,
+          "finalChars": 354.5,
+          "bad": 5,
+          "routes": {
+            "classic": 36
+          },
+          "hiddenTotal": 72,
+          "runnerScripts": 0,
+          "runnerErrors": 0
+        },
+        "paired": {
+          "both": {
+            "n": 2,
+            "wins": 0,
+            "speed": 0.842,
+            "totalSpeed": 0.855,
+            "diff": 1845.5
+          },
+          "all": {
+            "n": 6,
+            "wins": 3,
+            "speed": 1.044,
+            "totalSpeed": 1.344,
+            "diff": 89.0
+          },
+          "first": {
+            "n": 6,
+            "wins": 4,
+            "speed": 2.05,
+            "totalSpeed": 1.78,
+            "diff": -856.0
+          },
+          "firstEdit": {
+            "n": 6,
+            "wins": 3,
+            "speed": 0.923,
+            "totalSpeed": 1.055,
+            "diff": 1227.0
+          }
+        }
+      }
+    },
+    "u-mixed": {
+      "model": "uncensored",
+      "dataset": "tools/validation",
+      "mode": "tasks",
+      "plan": "92b04f956274a5b1f63daac921d5fc2af07469b3f8bf3c408c3058b80ff57b67",
+      "driverCaptured": false,
+      "results": {
+        "initial": {
+          "n": 6,
+          "pass": 2,
+          "hidden": 65,
+          "first": 2155.0,
+          "p95first": 3334,
+          "elapsed": 13600.5,
+          "p95": 132160,
+          "sum": 198545,
+          "turns": 25,
+          "calls": 28,
+          "errors": 0,
+          "retries": 4,
+          "loops": 4,
+          "judges": 5,
+          "judgeErrors": 0,
+          "http_errors": 0,
+          "stream_errors": 1,
+          "failures": {
+            "timeout": 1
+          },
+          "firstUp": 1437.0,
+          "headers": 502.0,
+          "map": 0,
+          "visible": 23534,
+          "finalChars": 846.5,
+          "bad": 0,
+          "routes": {
+            "agent": 25
+          },
+          "hiddenTotal": 72,
+          "runnerScripts": 0,
+          "runnerErrors": 0
+        },
+        "hybrid1": {
+          "n": 6,
+          "pass": 2,
+          "hidden": 65,
+          "first": 1656.5,
+          "p95first": 2563,
+          "elapsed": 11724.5,
+          "p95": 19935,
+          "sum": 78096,
+          "turns": 25,
+          "calls": 26,
+          "errors": 0,
+          "retries": 2,
+          "loops": 2,
+          "judges": 6,
+          "judgeErrors": 0,
+          "http_errors": 0,
+          "stream_errors": 0,
+          "failures": {},
+          "firstUp": 1409,
+          "headers": 516,
+          "map": 1,
+          "visible": 20547,
+          "finalChars": 472.0,
+          "bad": 0,
+          "routes": {
+            "classic": 6,
+            "agent": 19
+          },
+          "hiddenTotal": 72,
+          "runnerScripts": 0,
+          "runnerErrors": 0
+        },
+        "paired": {
+          "both": {
+            "n": 2,
+            "wins": 2,
+            "speed": 1.055,
+            "totalSpeed": 1.059,
+            "diff": -639.5
+          },
+          "all": {
+            "n": 6,
+            "wins": 5,
+            "speed": 1.07,
+            "totalSpeed": 2.542,
+            "diff": -859.0
+          },
+          "first": {
+            "n": 6,
+            "wins": 4,
+            "speed": 1.579,
+            "totalSpeed": 1.363,
+            "diff": -827.5
+          },
+          "firstEdit": {
+            "n": 6,
+            "wins": 1,
+            "speed": 0.8,
+            "totalSpeed": 0.842,
+            "diff": 1260.5
+          }
+        }
+      }
+    },
+    "u-ptc-1": {
+      "model": "uncensored",
+      "dataset": "tools/ptc",
+      "mode": "tasks",
+      "plan": "bf5b7021e3e3fee353696bd76a8b92a3a3f90339e650501fd2164feb30061d67",
+      "driverCaptured": true,
+      "results": {
+        "initial": {
+          "n": 6,
+          "pass": 5,
+          "hidden": 69,
+          "first": 2960.0,
+          "p95first": 4129,
+          "elapsed": 14658.0,
+          "p95": 45551,
+          "sum": 113905,
+          "turns": 33,
+          "calls": 42,
+          "errors": 0,
+          "retries": 1,
+          "loops": 1,
+          "judges": 6,
+          "judgeErrors": 0,
+          "http_errors": 0,
+          "stream_errors": 0,
+          "failures": {},
+          "firstUp": 1176,
+          "headers": 453,
+          "map": 0,
+          "visible": 35107,
+          "finalChars": 788.5,
+          "bad": 1,
+          "routes": {
+            "agent": 33
+          },
+          "hiddenTotal": 72,
+          "runnerScripts": 27,
+          "runnerErrors": 3
+        },
+        "ptcopt": {
+          "n": 6,
+          "pass": 3,
+          "hidden": 67,
+          "first": 1924.5,
+          "p95first": 3249,
+          "elapsed": 13450.5,
+          "p95": 34172,
+          "sum": 108874,
+          "turns": 37,
+          "calls": 52,
+          "errors": 0,
+          "retries": 1,
+          "loops": 1,
+          "judges": 5,
+          "judgeErrors": 0,
+          "http_errors": 0,
+          "stream_errors": 0,
+          "failures": {
+            "turn_limit": 1
+          },
+          "firstUp": 1142,
+          "headers": 439,
+          "map": 0,
+          "visible": 31681,
+          "finalChars": 492.5,
+          "bad": 2,
+          "routes": {
+            "agent": 37
+          },
+          "hiddenTotal": 72,
+          "runnerScripts": 32,
+          "runnerErrors": 3
+        },
+        "paired": {
+          "both": {
+            "n": 3,
+            "wins": 2,
+            "speed": 1.142,
+            "totalSpeed": 1.007,
+            "diff": -1886
+          },
+          "all": {
+            "n": 6,
+            "wins": 4,
+            "speed": 1.187,
+            "totalSpeed": 1.046,
+            "diff": -2479.5
+          },
+          "first": {
+            "n": 6,
+            "wins": 5,
+            "speed": 1.793,
+            "totalSpeed": 1.505,
+            "diff": -1462.5
+          },
+          "firstEdit": {
+            "n": 6,
+            "wins": 2,
+            "speed": 0.926,
+            "totalSpeed": 1.023,
+            "diff": 566.5
+          }
+        }
+      }
+    },
+    "u-route-full": {
+      "model": "uncensored",
+      "dataset": "tools/validation",
+      "mode": "tasks",
+      "plan": "fc8ffc33b087a4b57b71b055596d0f74d74505be33af22b685f0b07cb1478fb3",
+      "driverCaptured": false,
+      "results": {
+        "initial": {
+          "n": 6,
+          "pass": 3,
+          "hidden": 69,
+          "first": 2193.5,
+          "p95first": 17673,
+          "elapsed": 19497.0,
+          "p95": 27848,
+          "sum": 117418,
+          "turns": 25,
+          "calls": 31,
+          "errors": 0,
+          "retries": 3,
+          "loops": 3,
+          "judges": 6,
+          "judgeErrors": 0,
+          "http_errors": 0,
+          "stream_errors": 0,
+          "failures": {},
+          "firstUp": 1313,
+          "headers": 431,
+          "map": 0,
+          "visible": 26177,
+          "finalChars": 739.5,
+          "bad": 1,
+          "routes": {
+            "agent": 25
+          },
+          "hiddenTotal": 72,
+          "runnerScripts": 0,
+          "runnerErrors": 0
+        },
+        "initial:classic": {
+          "n": 6,
+          "pass": 2,
+          "hidden": 63,
+          "first": 1917.5,
+          "p95first": 3098,
+          "elapsed": 13005.0,
+          "p95": 15369,
+          "sum": 78062,
+          "turns": 27,
+          "calls": 29,
+          "errors": 0,
+          "retries": 0,
+          "loops": 0,
+          "judges": 6,
+          "judgeErrors": 0,
+          "http_errors": 0,
+          "stream_errors": 0,
+          "failures": {},
+          "firstUp": 1482,
+          "headers": 1482,
+          "map": 1,
+          "visible": 23974,
+          "finalChars": 592.0,
+          "bad": 0,
+          "routes": {
+            "classic": 27
+          },
+          "hiddenTotal": 72,
+          "runnerScripts": 0,
+          "runnerErrors": 0
+        },
+        "paired": {
+          "both": {
+            "n": 2,
+            "wins": 2,
+            "speed": 1.854,
+            "totalSpeed": 1.782,
+            "diff": -8865.0
+          },
+          "all": {
+            "n": 6,
+            "wins": 5,
+            "speed": 1.454,
+            "totalSpeed": 1.504,
+            "diff": -6075.0
+          },
+          "first": {
+            "n": 6,
+            "wins": 3,
+            "speed": 0.94,
+            "totalSpeed": 3.109,
+            "diff": 209.0
+          },
+          "firstEdit": {
+            "n": 6,
+            "wins": 4,
+            "speed": 1.927,
+            "totalSpeed": 1.9,
+            "diff": -6017.5
+          }
+        }
+      }
+    },
+    "u-route-open": {
+      "model": "uncensored",
+      "dataset": "tools/validation",
+      "mode": "opening",
+      "plan": "bc714cce2f6ceb2555d5215581728f8007394a156cfa2255c19a59b4f9d81e17",
+      "driverCaptured": false,
+      "results": {
+        "initial": {
+          "n": 12,
+          "pass": 12,
+          "hidden": 0,
+          "first": 1709.5,
+          "p95first": 13811,
+          "elapsed": 1709.5,
+          "p95": 13811,
+          "sum": 41853,
+          "turns": 12,
+          "calls": 28,
+          "errors": 0,
+          "retries": 1,
+          "loops": 1,
+          "judges": 0,
+          "judgeErrors": 0,
+          "http_errors": 0,
+          "stream_errors": 0,
+          "failures": {},
+          "firstUp": 1451.5,
+          "headers": 420.0,
+          "map": 0.0,
+          "visible": 1538,
+          "finalChars": null,
+          "bad": 0,
+          "routes": {
+            "agent": 12
+          },
+          "hiddenTotal": 0,
+          "runnerScripts": 0,
+          "runnerErrors": 0
+        },
+        "initial:classic": {
+          "n": 12,
+          "pass": 12,
+          "hidden": 0,
+          "first": 1323.5,
+          "p95first": 2786,
+          "elapsed": 1324.0,
+          "p95": 2786,
+          "sum": 17898,
+          "turns": 12,
+          "calls": 21,
+          "errors": 0,
+          "retries": 0,
+          "loops": 0,
+          "judges": 0,
+          "judgeErrors": 0,
+          "http_errors": 0,
+          "stream_errors": 0,
+          "failures": {},
+          "firstUp": 1319.5,
+          "headers": 1319.5,
+          "map": 1.0,
+          "visible": 534,
+          "finalChars": null,
+          "bad": 0,
+          "routes": {
+            "classic": 12
+          },
+          "hiddenTotal": 0,
+          "runnerScripts": 0,
+          "runnerErrors": 0
+        },
+        "paired": {
+          "both": {
+            "n": 12,
+            "wins": 8,
+            "speed": 1.252,
+            "totalSpeed": 2.338,
+            "diff": -322.5
+          },
+          "all": {
+            "n": 12,
+            "wins": 8,
+            "speed": 1.252,
+            "totalSpeed": 2.338,
+            "diff": -322.5
+          },
+          "first": {
+            "n": 12,
+            "wins": 8,
+            "speed": 1.252,
+            "totalSpeed": 2.339,
+            "diff": -322.5
+          },
+          "firstEdit": {
+            "n": 0
+          }
+        }
+      }
+    },
+    "u-v2": {
+      "model": "uncensored",
+      "dataset": "tools/validation",
+      "mode": "tasks",
+      "plan": "4651a22c113c4172731914c607530e2864c592138f18a44e085496087cfedbaf",
+      "driverCaptured": true,
+      "results": {
+        "initial": {
+          "n": 6,
+          "pass": 3,
+          "hidden": 68,
+          "first": 2067.5,
+          "p95first": 4321,
+          "elapsed": 16165.0,
+          "p95": 22085,
+          "sum": 99368,
+          "turns": 25,
+          "calls": 31,
+          "errors": 0,
+          "retries": 4,
+          "loops": 4,
+          "judges": 6,
+          "judgeErrors": 0,
+          "http_errors": 0,
+          "stream_errors": 0,
+          "failures": {},
+          "firstUp": 1663,
+          "headers": 492,
+          "map": 1,
+          "visible": 20849,
+          "finalChars": 724.0,
+          "bad": 0,
+          "routes": {
+            "agent": 25
+          },
+          "hiddenTotal": 72,
+          "runnerScripts": 0,
+          "runnerErrors": 0
+        },
+        "v2:classic": {
+          "n": 6,
+          "pass": 2,
+          "hidden": 68,
+          "first": 1336.0,
+          "p95first": 2742,
+          "elapsed": 11617.0,
+          "p95": 12443,
+          "sum": 67929,
+          "turns": 25,
+          "calls": 27,
+          "errors": 0,
+          "retries": 0,
+          "loops": 0,
+          "judges": 6,
+          "judgeErrors": 0,
+          "http_errors": 0,
+          "stream_errors": 0,
+          "failures": {},
+          "firstUp": 1484,
+          "headers": 1484,
+          "map": 1,
+          "visible": 17807,
+          "finalChars": 215.5,
+          "bad": 0,
+          "routes": {
+            "classic": 25
+          },
+          "hiddenTotal": 72,
+          "runnerScripts": 0,
+          "runnerErrors": 0
+        },
+        "v2": {
+          "n": 6,
+          "pass": 4,
+          "hidden": 68,
+          "first": 2275.0,
+          "p95first": 3411,
+          "elapsed": 12741.5,
+          "p95": 31967,
+          "sum": 92675,
+          "turns": 25,
+          "calls": 27,
+          "errors": 0,
+          "retries": 5,
+          "loops": 5,
+          "judges": 6,
+          "judgeErrors": 0,
+          "http_errors": 0,
+          "stream_errors": 0,
+          "failures": {},
+          "firstUp": 1392,
+          "headers": 473,
+          "map": 1,
+          "visible": 20573,
+          "finalChars": 255.5,
+          "bad": 0,
+          "routes": {
+            "agent": 25
+          },
+          "hiddenTotal": 72,
+          "runnerScripts": 0,
+          "runnerErrors": 0
+        }
+      }
+    },
+    "u-v4": {
+      "model": "uncensored",
+      "dataset": "tools/tune",
+      "mode": "tasks",
+      "plan": "127e14805d93d1c1898022934d8918649203975760500818a08e3bf30025c03b",
+      "driverCaptured": true,
+      "results": {
+        "initial": {
+          "n": 6,
+          "pass": 3,
+          "hidden": 67,
+          "first": 2473.0,
+          "p95first": 12933,
+          "elapsed": 20371.5,
+          "p95": 26339,
+          "sum": 114014,
+          "turns": 37,
+          "calls": 44,
+          "errors": 1,
+          "retries": 3,
+          "loops": 3,
+          "judges": 5,
+          "judgeErrors": 0,
+          "http_errors": 0,
+          "stream_errors": 0,
+          "failures": {
+            "turn_limit": 1
+          },
+          "firstUp": 1381,
+          "headers": 460,
+          "map": 1,
+          "visible": 27232,
+          "finalChars": 776.0,
+          "bad": 4,
+          "routes": {
+            "agent": 37
+          },
+          "hiddenTotal": 72,
+          "runnerScripts": 0,
+          "runnerErrors": 0
+        },
+        "v4": {
+          "n": 6,
+          "pass": 2,
+          "hidden": 67,
+          "first": 1686.0,
+          "p95first": 2192,
+          "elapsed": 13501.0,
+          "p95": 25465,
+          "sum": 98783,
+          "turns": 27,
+          "calls": 30,
+          "errors": 1,
+          "retries": 2,
+          "loops": 2,
+          "judges": 6,
+          "judgeErrors": 0,
+          "http_errors": 0,
+          "stream_errors": 0,
+          "failures": {},
+          "firstUp": 1293,
+          "headers": 1056,
+          "map": 0,
+          "visible": 21684,
+          "finalChars": 346.5,
+          "bad": 1,
+          "routes": {
+            "classic": 19,
+            "agent": 8
+          },
+          "hiddenTotal": 72,
+          "runnerScripts": 0,
+          "runnerErrors": 0
+        },
+        "paired": {
+          "both": {
+            "n": 1,
+            "wins": 0,
+            "speed": 0.644,
+            "totalSpeed": 0.644,
+            "diff": 4413
+          },
+          "all": {
+            "n": 6,
+            "wins": 4,
+            "speed": 1.247,
+            "totalSpeed": 1.154,
+            "diff": -3720.0
+          },
+          "first": {
+            "n": 6,
+            "wins": 4,
+            "speed": 1.819,
+            "totalSpeed": 2.534,
+            "diff": -912.0
+          },
+          "firstEdit": {
+            "n": 6,
+            "wins": 1,
+            "speed": 0.633,
+            "totalSpeed": 0.817,
+            "diff": 3014.5
+          }
+        }
+      }
+    },
+    "u-v5": {
+      "model": "uncensored",
+      "dataset": "tools/validation",
+      "mode": "tasks",
+      "plan": "3966c0a0d3ddf5fd2e677f6278423835d2fba2c8d1c98f7e6ee02ddf1532bb3d",
+      "driverCaptured": true,
+      "results": {
+        "initial": {
+          "n": 6,
+          "pass": 3,
+          "hidden": 69,
+          "first": 1461.5,
+          "p95first": 2570,
+          "elapsed": 11230.5,
+          "p95": 34298,
+          "sum": 94563,
+          "turns": 24,
+          "calls": 33,
+          "errors": 0,
+          "retries": 1,
+          "loops": 1,
+          "judges": 6,
+          "judgeErrors": 0,
+          "http_errors": 0,
+          "stream_errors": 0,
+          "failures": {},
+          "firstUp": 1364.0,
+          "headers": 474.0,
+          "map": 1.0,
+          "visible": 24424,
+          "finalChars": 854.0,
+          "bad": 0,
+          "routes": {
+            "agent": 24
+          },
+          "hiddenTotal": 72,
+          "runnerScripts": 0,
+          "runnerErrors": 0
+        },
+        "v5": {
+          "n": 6,
+          "pass": 1,
+          "hidden": 56,
+          "first": 5105,
+          "p95first": 6974,
+          "elapsed": 14868.5,
+          "p95": 43223,
+          "sum": 109489,
+          "turns": 30,
+          "calls": 31,
+          "errors": 0,
+          "retries": 11,
+          "loops": 8,
+          "judges": 7,
+          "judgeErrors": 0,
+          "http_errors": 1,
+          "stream_errors": 0,
+          "failures": {
+            "http_502": 1
+          },
+          "firstUp": 1277,
+          "headers": 463.5,
+          "map": 1.0,
+          "visible": 25384,
+          "finalChars": 352.0,
+          "bad": 2,
+          "routes": {
+            "agent": 30
+          },
+          "hiddenTotal": 72,
+          "runnerScripts": 0,
+          "runnerErrors": 0
+        },
+        "paired": {
+          "both": {
+            "n": 1,
+            "wins": 1,
+            "speed": 1.708,
+            "totalSpeed": 1.708,
+            "diff": -7958
+          },
+          "all": {
+            "n": 6,
+            "wins": 3,
+            "speed": 0.898,
+            "totalSpeed": 0.864,
+            "diff": 3638.0
+          },
+          "first": {
+            "n": 5,
+            "wins": 1,
+            "speed": 0.243,
+            "totalSpeed": 0.311,
+            "diff": 3451
+          },
+          "firstEdit": {
+            "n": 5,
+            "wins": 2,
+            "speed": 0.858,
+            "totalSpeed": 1.177,
+            "diff": 945
+          }
+        }
+      }
+    },
+    "u-v6": {
+      "model": "uncensored",
+      "dataset": "tools/validation",
+      "mode": "tasks",
+      "plan": "0f0f35527335b88e3be5f879e234aefa5c6e5be731ed16b03d8b1eec49c390b1",
+      "driverCaptured": true,
+      "results": {
+        "initial": {
+          "n": 6,
+          "pass": 2,
+          "hidden": 67,
+          "first": 2229.5,
+          "p95first": 4523,
+          "elapsed": 14929.5,
+          "p95": 22927,
+          "sum": 91921,
+          "turns": 27,
+          "calls": 32,
+          "errors": 0,
+          "retries": 3,
+          "loops": 3,
+          "judges": 6,
+          "judgeErrors": 0,
+          "http_errors": 0,
+          "stream_errors": 0,
+          "failures": {},
+          "firstUp": 1333,
+          "headers": 449,
+          "map": 0,
+          "visible": 23265,
+          "finalChars": 643.5,
+          "bad": 0,
+          "routes": {
+            "agent": 27
+          },
+          "hiddenTotal": 72,
+          "runnerScripts": 0,
+          "runnerErrors": 0
+        },
+        "v6": {
+          "n": 6,
+          "pass": 3,
+          "hidden": 67,
+          "first": 1266.0,
+          "p95first": 2561,
+          "elapsed": 12189.0,
+          "p95": 16594,
+          "sum": 76616,
+          "turns": 26,
+          "calls": 27,
+          "errors": 0,
+          "retries": 1,
+          "loops": 1,
+          "judges": 6,
+          "judgeErrors": 0,
+          "http_errors": 0,
+          "stream_errors": 0,
+          "failures": {},
+          "firstUp": 1337.5,
+          "headers": 1027.5,
+          "map": 0.0,
+          "visible": 25723,
+          "finalChars": 363.0,
+          "bad": 0,
+          "routes": {
+            "classic": 12,
+            "agent": 14
+          },
+          "hiddenTotal": 72,
+          "runnerScripts": 0,
+          "runnerErrors": 0
+        },
+        "paired": {
+          "both": {
+            "n": 2,
+            "wins": 1,
+            "speed": 1.007,
+            "totalSpeed": 1.02,
+            "diff": -240.0
+          },
+          "all": {
+            "n": 6,
+            "wins": 4,
+            "speed": 1.093,
+            "totalSpeed": 1.2,
+            "diff": -1272.0
+          },
+          "first": {
+            "n": 6,
+            "wins": 5,
+            "speed": 1.75,
+            "totalSpeed": 1.68,
+            "diff": -963.5
+          },
+          "firstEdit": {
+            "n": 6,
+            "wins": 4,
+            "speed": 1.068,
+            "totalSpeed": 1.221,
+            "diff": -458.5
+          }
+        }
+      }
+    }
+  },
+  "units": "Milliseconds unless stated otherwise. Harness duration includes CLI startup. firstAt includes buffering one turn by the local tool guard. speed = median of per-pair elapsed baseline/candidate. No new blind evaluation.",
+  "developmentTotals": {
+    "tasks": 150,
+    "stop": 144,
+    "success": 75,
+    "turns": 746,
+    "outcomes": {
+      "stop": 144,
+      "turn_limit": 4,
+      "timeout": 1,
+      "http_502": 1
+    },
+    "operations": 857,
+    "operationErrors": {
+      "text_not_found": 3
+    },
+    "runnerScripts": 114,
+    "scriptErrors": {
+      "javascript": 11
+    },
+    "testsReportingFailures": 35,
+    "notices": {
+      "dropped": 0,
+      "repaired": 0,
+      "loops": 38,
+      "retryNotices": 43,
+      "judgeErrors": 0,
+      "judges": 146,
+      "differentModel": 0
+    }
+  },
+  "offlineReplay": {
+    "evaluatorPins": "686c204370f87f25bb3585f42c504641a2f9cae05e4c679a12e45cff55dbc985",
+    "node": "v26.15.0",
+    "totals": {
+      "planned": 174,
+      "verified": 150,
+      "checksReplayed": 2100,
+      "metadataOnly": 0,
+      "openingMetadataOnly": 24,
+      "notStarted": 0,
+      "interrupted": 0,
+      "mismatch": 0,
+      "evaluationError": 0,
+      "loggedSuccess": 75,
+      "verifiedSuccess": 75,
+      "loggedFailed": 69,
+      "taskIncomplete": 6,
+      "successWithoutAnyTests": 0,
+      "successWithoutTestAfterLastEdit": 0,
+      "successWithoutPassingTestAfterLastEdit": 0,
+      "successEditAndTestSameTurn": 14,
+      "successEditAndTestSameScript": 8,
+      "successFinalEditAndTestSameTurn": 14,
+      "successWithTestInLaterTurn": 63
+    },
+    "runs": {
+      "f-deferred": {
+        "status": "verified",
+        "warnings": []
+      },
+      "f-edit-1": {
+        "status": "verified",
+        "warnings": [
+          "missing_driver_capture"
+        ]
+      },
+      "f-ptc-1": {
+        "status": "verified",
+        "warnings": []
+      },
+      "f-v2": {
+        "status": "verified",
+        "warnings": [
+          "earlier_backend_logging_only"
+        ]
+      },
+      "f-v3": {
+        "status": "verified",
+        "warnings": [
+          "earlier_backend_logging_only"
+        ]
+      },
+      "u-mixed": {
+        "status": "verified",
+        "warnings": [
+          "missing_driver_capture"
+        ]
+      },
+      "u-ptc-1": {
+        "status": "verified",
+        "warnings": []
+      },
+      "u-route-full": {
+        "status": "verified",
+        "warnings": [
+          "missing_driver_capture"
+        ]
+      },
+      "u-route-open": {
+        "status": "opening_metadata_only",
+        "warnings": [
+          "opening_tool_arguments_unavailable",
+          "missing_driver_capture"
+        ]
+      },
+      "u-v2": {
+        "status": "verified",
+        "warnings": [
+          "earlier_backend_logging_only"
+        ]
+      },
+      "u-v4": {
+        "status": "verified",
+        "warnings": []
+      },
+      "u-v5": {
+        "status": "verified",
+        "warnings": []
+      },
+      "u-v6": {
+        "status": "verified",
+        "warnings": []
+      }
+    }
+  },
+  "history": [
+    {
+      "index": 0,
+      "valid": {
+        "exact": 1000,
+        "missing": 0,
+        "altered": 0
+      },
+      "trailingComma": {
+        "exact": 0,
+        "missing": 1000,
+        "altered": 0
+      },
+      "streamMs": [
+        24.798700000000053,
+        29.061399999999992,
+        25.00150000000002,
+        25.366499999999974,
+        24.649999999999977,
+        26.072400000000016,
+        26.29570000000001,
+        26.951299999999947,
+        25.320799999999963,
+        26.38980000000015,
+        25.92599999999993,
+        35.20420000000013,
+        24.807600000000093,
+        25.463799999999992
+      ],
+      "medianMs": 25.69489999999996,
+      "snapshot": "1c5ddf4"
+    },
+    {
+      "index": 1,
+      "valid": {
+        "exact": 1000,
+        "missing": 0,
+        "altered": 0
+      },
+      "trailingComma": {
+        "exact": 55,
+        "missing": 0,
+        "altered": 945
+      },
+      "streamMs": [
+        25.9649,
+        28.433299999999974,
+        25.080400000000054,
+        34.075000000000045,
+        23.74090000000001,
+        25.788800000000037,
+        24.25520000000006,
+        26.235400000000027,
+        26.08019999999999,
+        25.450199999999995,
+        25.899099999999862,
+        24.457599999999957,
+        24.227499999999964,
+        23.72380000000021
+      ],
+      "medianMs": 25.619500000000016,
+      "snapshot": "e17cca8"
+    },
+    {
+      "index": 2,
+      "valid": {
+        "exact": 1000,
+        "missing": 0,
+        "altered": 0
+      },
+      "trailingComma": {
+        "exact": 55,
+        "missing": 0,
+        "altered": 945
+      },
+      "streamMs": [
+        25.706500000000005,
+        29.35759999999999,
+        24.716499999999996,
+        25.399599999999964,
+        23.8039,
+        25.28469999999993,
+        24.366899999999987,
+        25.6789,
+        22.769599999999855,
+        24.503200000000106,
+        25.89300000000003,
+        25.769500000000107,
+        26.311100000000124,
+        25.063499999999976
+      ],
+      "medianMs": 25.342149999999947,
+      "snapshot": "af5d899db4c28fe82de8e1f562fc789599cd24906d7da30678ba7384c62fd562"
+    },
+    {
+      "index": 3,
+      "valid": {
+        "exact": 1000,
+        "missing": 0,
+        "altered": 0
+      },
+      "trailingComma": {
+        "exact": 1000,
+        "missing": 0,
+        "altered": 0
+      },
+      "streamMs": [
+        0.9833000000000425,
+        0.9843999999999937,
+        1.0498999999999796,
+        0.9864999999999782,
+        1.0574000000000296,
+        1.185799999999972,
+        0.9964999999999691,
+        1.0054000000000087,
+        0.9664999999999964,
+        0.9457999999999629,
+        0.9821999999999207,
+        1.65949999999998,
+        0.9602999999999611,
+        1.0657000000001062
+      ],
+      "medianMs": 0.9914999999999736,
+      "snapshot": "d511bc48ded438e3cf15200a06b29c8c051be0ca7df71c4b52929bed8e2c188b"
+    }
+  ],
+  "historyMetric": "Offline synthetic single 512 KiB SSE event, 1024-byte fragments. Two warmups, 14 timed runs alternating order. 1000 well-formed and 1000 malformed inputs per version. No model used."
+}

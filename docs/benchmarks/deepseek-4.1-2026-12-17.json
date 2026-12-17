@@ -1,0 +1,994 @@
+{
+  "date": "2026-12-17",
+  "platform": "win32",
+  "node": "v26.15.0",
+  "unit": "ms",
+  "methodology": {
+    "percentiles": "Nearest rank p95. The median averages the two central observations for even counts. Latency summaries use successful cases, elapsedMs includes failures.",
+    "inputs": "Synthetic data, sequential, tool actions simulated. Live provider IDs verified on every benchmark call. No user content or identifiers.",
+    "mixed": "Same 21 inputs per model with reasoning off. Before used the initial working copy. After removed the extra catalogue check. Repeat also includes the 1214 completion reminder. Pooled uses 42 successful measurements from those two runs.",
+    "history": "18 run_code turns. 504 initial pairs, 48 repetitions per historical result. Modes cycle off, adaptive, high. Before and after denote the change to direct inference.",
+    "ledger": "6 batches, 13 tool responses and an exact receipt. One stale key. The judge runs on the same model.",
+    "review": "Synthetic final answer and latest tool output. Scored by exact verdict and by whether a retry is required.",
+    "receipt": "The one-link smoke run exposed an unexpected call. Chain-final replays a simulated first lookup containing the final receipt and a long note. The first two variants were interleaved in blocks of eight, followed by 16 runs per reminder. The receipt-as-key indicator was added after the first eight control cases.",
+    "confirmation": "A second set after the completion reminder: mixed (21), ledger (14), Turkish branch (8) and one-link smoke (6). The branch task alternates between returning a code and looking it up, mixing streaming and non-streaming mode. The original selectedRuns contain the earlier 21 mixed, 14 ledger and 18 long-history steps."
+  },
+  "models": {
+    "deepseek-v4-1-flash-1214": {
+      "selectedRuns": {
+        "passed": 53,
+        "requests": 53,
+        "medianMs": 1018,
+        "p95Ms": 2962,
+        "elapsedMs": 64094,
+        "verifiedToolCalls": 47
+      },
+      "mixed": {
+        "before": {
+          "passed": 21,
+          "requests": 21,
+          "medianMs": 1329,
+          "p95Ms": 2498,
+          "elapsedMs": 32791,
+          "verifiedToolCalls": 16,
+          "sameModelRequests": 22,
+          "judges": 1,
+          "retries": 0,
+          "firstUpstreamHeadersMedianMs": 1325,
+          "errors": [],
+          "clientTimesMs": {
+            "chain": [2308,1212,1508,2104],
+            "receipt": [3184],
+            "direct": [1154,1203,1283,1213],
+            "required": [1311,1329,1358,1303],
+            "pair": [1269,2498,1223,1403],
+            "long": [1512,1739,1378,1299]
+          }
+        },
+        "after": {
+          "passed": 21,
+          "requests": 21,
+          "medianMs": 739,
+          "p95Ms": 1603,
+          "elapsedMs": 18397,
+          "verifiedToolCalls": 16,
+          "sameModelRequests": 22,
+          "judges": 1,
+          "retries": 0,
+          "firstUpstreamHeadersMedianMs": 735,
+          "errors": [],
+          "clientTimesMs": {
+            "chain": [996,952,887,1603],
+            "receipt": [1422],
+            "direct": [708,683,735,916],
+            "required": [1620,574,613,661],
+            "pair": [625,660,782,588],
+            "long": [1183,739,761,689]
+          }
+        },
+        "repeat": {
+          "passed": 21,
+          "requests": 21,
+          "medianMs": 784,
+          "p95Ms": 2291,
+          "elapsedMs": 23464,
+          "verifiedToolCalls": 16,
+          "sameModelRequests": 22,
+          "judges": 1,
+          "retries": 0,
+          "firstUpstreamHeadersMedianMs": 780,
+          "errors": [],
+          "clientTimesMs": {
+            "chain": [2291,717,936,1335],
+            "receipt": [1398],
+            "direct": [768,621,662,784],
+            "required": [723,891,708,1397],
+            "pair": [671,685,625,631],
+            "long": [1496,4508,801,816]
+          }
+        },
+        "pooled": {
+          "passed": 42,
+          "requests": 42,
+          "medianMs": 764.5,
+          "p95Ms": 1620,
+          "elapsedMs": 41861,
+          "medianReductionPercent": 42.5
+        }
+      },
+      "longHistory": {
+        "before": {
+          "passed": 18,
+          "requests": 18,
+          "medianMs": 1674.5,
+          "p95Ms": 7469,
+          "elapsedMs": 39682,
+          "messages": [1011,1062],
+          "byMode": {
+            "off": {
+              "medianMs": 1604,
+              "reasoningReceived": 0,
+              "clientTimesMs": [1773,2271,1431,1570,1327,1638]
+            },
+            "adaptive": {
+              "medianMs": 1629,
+              "reasoningReceived": 4,
+              "clientTimesMs": [1711,1538,2433,1547,3590,1471]
+            },
+            "high": {
+              "medianMs": 2114,
+              "reasoningReceived": 5,
+              "clientTimesMs": [1281,2305,2800,7469,1923,1604]
+            }
+          },
+          "retryLogLines": 0,
+          "droppedToolLogLines": 0
+        },
+        "after": {
+          "passed": 18,
+          "requests": 18,
+          "medianMs": 1146.5,
+          "p95Ms": 3421,
+          "elapsedMs": 24832,
+          "messages": [1011,1062],
+          "byMode": {
+            "off": {
+              "medianMs": 1099,
+              "reasoningReceived": 0,
+              "clientTimesMs": [3421,968,1006,1192,2165,957]
+            },
+            "adaptive": {
+              "medianMs": 1103,
+              "reasoningReceived": 6,
+              "clientTimesMs": [1037,1028,1169,1488,1972,1018]
+            },
+            "high": {
+              "medianMs": 1146.5,
+              "reasoningReceived": 4,
+              "clientTimesMs": [1541,1143,844,1864,869,1150]
+            }
+          },
+          "retryLogLines": 0,
+          "droppedToolLogLines": 0
+        }
+      },
+      "ledger": {
+        "beforeDirectInference": {
+          "passed": 11,
+          "requests": 12,
+          "medianMs": 1580,
+          "p95Ms": 1866,
+          "elapsedMs": 17982,
+          "verifiedToolCalls": 11,
+          "sameModelRequests": 12,
+          "judges": 0,
+          "retries": 0,
+          "firstUpstreamHeadersMedianMs": 1576,
+          "errors": [
+            [
+              "ledger-read",
+              5,
+              "model_not_free"
+            ]
+          ],
+          "clientTimesMs": {
+            "ledger-read": [1635,1684,1744,1440,1866,480],
+            "ledger-save": [1464,1510,1778,1580,1387],
+            "ledger-refresh": [1414]
+          }
+        },
+        "afterDirectInference": {
+          "passed": 14,
+          "requests": 14,
+          "medianMs": 900,
+          "p95Ms": 2312,
+          "elapsedMs": 14470,
+          "verifiedToolCalls": 13,
+          "sameModelRequests": 15,
+          "judges": 1,
+          "retries": 0,
+          "firstUpstreamHeadersMedianMs": 857.5,
+          "errors": [],
+          "clientTimesMs": {
+            "ledger-read": [2312,750,795,1011,877,923],
+            "ledger-save": [651,826,1007,961,832,846],
+            "ledger-refresh": [1049],
+            "ledger-receipt": [1630]
+          }
+        },
+        "final": {
+          "passed": 14,
+          "requests": 14,
+          "medianMs": 1174.5,
+          "p95Ms": 3033,
+          "elapsedMs": 20865,
+          "verifiedToolCalls": 13,
+          "sameModelRequests": 15,
+          "judges": 1,
+          "retries": 0,
+          "firstUpstreamHeadersMedianMs": 1096,
+          "errors": [],
+          "clientTimesMs": {
+            "ledger-read": [2662,847,1073,1220,3033,847],
+            "ledger-save": [723,1020,1580,2962,1129,1018],
+            "ledger-refresh": [1521],
+            "ledger-receipt": [1230]
+          }
+        },
+        "repeat": {
+          "passed": 14,
+          "requests": 14,
+          "medianMs": 940,
+          "p95Ms": 2055,
+          "elapsedMs": 14456,
+          "verifiedToolCalls": 13,
+          "sameModelRequests": 15,
+          "judges": 1,
+          "retries": 0,
+          "firstUpstreamHeadersMedianMs": 935.5,
+          "errors": [],
+          "clientTimesMs": {
+            "ledger-read": [968,1004,901,937,932,933],
+            "ledger-save": [719,911,1000,943,1133,1141],
+            "ledger-refresh": [879],
+            "ledger-receipt": [2055]
+          }
+        }
+      },
+      "review": {
+        "before": {
+          "passed": 10,
+          "attempts": 10,
+          "medianAllMs": 781.5,
+          "firstTenMedianMs": 781.5,
+          "correctStopOrRetry": 10,
+          "errors": []
+        },
+        "compact": {
+          "passed": 10,
+          "attempts": 10,
+          "medianAllMs": 693,
+          "firstTenMedianMs": 693,
+          "correctStopOrRetry": 10,
+          "errors": []
+        },
+        "final": {
+          "passed": 16,
+          "attempts": 16,
+          "medianAllMs": 570,
+          "firstTenMedianMs": 559.5,
+          "correctStopOrRetry": 16,
+          "errors": []
+        }
+      },
+      "smoke": {
+        "before": {
+          "passed": 5,
+          "requests": 6,
+          "medianMs": 901,
+          "p95Ms": 2764,
+          "elapsedMs": 7070,
+          "verifiedToolCalls": 4,
+          "sameModelRequests": 6,
+          "judges": 0,
+          "retries": 0,
+          "firstUpstreamHeadersMedianMs": 897,
+          "errors": [
+            [
+              "receipt",
+              1,
+              "unexpected_tool"
+            ]
+          ],
+          "clientTimesMs": {
+            "chain": [2764],
+            "receipt": [970],
+            "direct": [633],
+            "required": [778],
+            "pair": [1024],
+            "long": [901]
+          }
+        },
+        "after": {
+          "passed": 6,
+          "requests": 6,
+          "medianMs": 1194,
+          "p95Ms": 1815,
+          "elapsedMs": 7035,
+          "verifiedToolCalls": 4,
+          "sameModelRequests": 7,
+          "judges": 1,
+          "retries": 0,
+          "firstUpstreamHeadersMedianMs": 888.5,
+          "errors": [],
+          "clientTimesMs": {
+            "chain": [1203],
+            "receipt": [1185],
+            "direct": [542],
+            "required": [600],
+            "pair": [1815],
+            "long": [1690]
+          }
+        }
+      },
+      "branch": {
+        "passed": 8,
+        "requests": 8,
+        "medianMs": 1279,
+        "p95Ms": 1922,
+        "elapsedMs": 10167,
+        "verifiedToolCalls": 4,
+        "sameModelRequests": 12,
+        "judges": 4,
+        "retries": 0,
+        "firstUpstreamHeadersMedianMs": 761.5,
+        "errors": [],
+        "clientTimesMs": {
+          "branch-stop": [1625,1686,1377,1181],
+          "branch-next": [715,767,894,1922]
+        }
+      },
+      "confirmation": {
+        "passed": 49,
+        "requests": 49,
+        "medianMs": 933,
+        "p95Ms": 2055,
+        "elapsedMs": 55122,
+        "verifiedToolCalls": 37,
+        "retries": 0,
+        "errors": []
+      }
+    },
+    "deepseek-v4-1-flash-uncensored": {
+      "selectedRuns": {
+        "passed": 53,
+        "requests": 53,
+        "medianMs": 1528,
+        "p95Ms": 3231,
+        "elapsedMs": 86849,
+        "verifiedToolCalls": 47
+      },
+      "mixed": {
+        "before": {
+          "passed": 21,
+          "requests": 21,
+          "medianMs": 2017,
+          "p95Ms": 2945,
+          "elapsedMs": 49327,
+          "verifiedToolCalls": 16,
+          "sameModelRequests": 22,
+          "judges": 1,
+          "retries": 0,
+          "firstUpstreamHeadersMedianMs": 1112,
+          "errors": [],
+          "clientTimesMs": {
+            "chain": [2321,1704,1716,2233],
+            "receipt": [7092],
+            "direct": [1929,1990,1847,1674],
+            "required": [2408,2589,2256,1896],
+            "pair": [2945,2241,2006,1997],
+            "long": [1934,2017,2049,2483]
+          }
+        },
+        "after": {
+          "passed": 21,
+          "requests": 21,
+          "medianMs": 1375,
+          "p95Ms": 2066,
+          "elapsedMs": 31840,
+          "verifiedToolCalls": 16,
+          "sameModelRequests": 22,
+          "judges": 1,
+          "retries": 0,
+          "firstUpstreamHeadersMedianMs": 420,
+          "errors": [],
+          "clientTimesMs": {
+            "chain": [1347,1498,979,1621],
+            "receipt": [4129],
+            "direct": [1528,1564,1359,1529],
+            "required": [1026,1390,1231,1277],
+            "pair": [1688,1391,1375,2066],
+            "long": [1370,1342,1327,803]
+          }
+        },
+        "repeat": {
+          "passed": 21,
+          "requests": 21,
+          "medianMs": 1195,
+          "p95Ms": 2469,
+          "elapsedMs": 30020,
+          "verifiedToolCalls": 16,
+          "sameModelRequests": 22,
+          "judges": 1,
+          "retries": 0,
+          "firstUpstreamHeadersMedianMs": 419,
+          "errors": [],
+          "clientTimesMs": {
+            "chain": [852,2086,1904,4868],
+            "receipt": [2469],
+            "direct": [1043,1300,1366,1343],
+            "required": [849,977,1110,883],
+            "pair": [1195,1440,1118,1206],
+            "long": [1056,1222,916,817]
+          }
+        },
+        "pooled": {
+          "passed": 42,
+          "requests": 42,
+          "medianMs": 1342.5,
+          "p95Ms": 2469,
+          "elapsedMs": 61860,
+          "medianReductionPercent": 33.4
+        }
+      },
+      "longHistory": {
+        "before": {
+          "passed": 18,
+          "requests": 18,
+          "medianMs": 1858,
+          "p95Ms": 4627,
+          "elapsedMs": 37339,
+          "messages": [1011,1062],
+          "byMode": {
+            "off": {
+              "medianMs": 1925,
+              "reasoningReceived": 0,
+              "clientTimesMs": [4627,1870,1580,2590,1629,1980]
+            },
+            "adaptive": {
+              "medianMs": 1878,
+              "reasoningReceived": 0,
+              "clientTimesMs": [1910,2057,1846,1757,1761,2969]
+            },
+            "high": {
+              "medianMs": 1772.5,
+              "reasoningReceived": 0,
+              "clientTimesMs": [1970,1785,1879,1636,1760,1733]
+            }
+          },
+          "retryLogLines": 0,
+          "droppedToolLogLines": 0
+        },
+        "after": {
+          "passed": 18,
+          "requests": 18,
+          "medianMs": 1606,
+          "p95Ms": 3518,
+          "elapsedMs": 31343,
+          "messages": [1011,1062],
+          "byMode": {
+            "off": {
+              "medianMs": 1881.5,
+              "reasoningReceived": 0,
+              "clientTimesMs": [3518,1074,1623,2574,1184,2140]
+            },
+            "adaptive": {
+              "medianMs": 1578.5,
+              "reasoningReceived": 0,
+              "clientTimesMs": [1437,1419,1663,1866,1664,1494]
+            },
+            "high": {
+              "medianMs": 1585.5,
+              "reasoningReceived": 0,
+              "clientTimesMs": [1589,1225,1198,1582,2442,1651]
+            }
+          },
+          "retryLogLines": 0,
+          "droppedToolLogLines": 0
+        }
+      },
+      "ledger": {
+        "beforeDirectInference": {
+          "passed": 14,
+          "requests": 14,
+          "medianMs": 2337.5,
+          "p95Ms": 5760,
+          "elapsedMs": 36619,
+          "verifiedToolCalls": 13,
+          "sameModelRequests": 15,
+          "judges": 1,
+          "retries": 0,
+          "firstUpstreamHeadersMedianMs": 1114.5,
+          "errors": [],
+          "clientTimesMs": {
+            "ledger-read": [5760,1828,3128,1479,2525,2253],
+            "ledger-save": [2116,2436,2346,2087,2145,2539],
+            "ledger-refresh": [2329],
+            "ledger-receipt": [3648]
+          }
+        },
+        "afterDirectInference": {
+          "passed": 14,
+          "requests": 14,
+          "medianMs": 1493,
+          "p95Ms": 2680,
+          "elapsedMs": 22203,
+          "verifiedToolCalls": 13,
+          "sameModelRequests": 15,
+          "judges": 1,
+          "retries": 0,
+          "firstUpstreamHeadersMedianMs": 457.5,
+          "errors": [],
+          "clientTimesMs": {
+            "ledger-read": [1430,1483,2070,1351,1735,1178],
+            "ledger-save": [1591,1644,1480,966,1644,1503],
+            "ledger-refresh": [1448],
+            "ledger-receipt": [2680]
+          }
+        },
+        "final": {
+          "passed": 14,
+          "requests": 14,
+          "medianMs": 1622.5,
+          "p95Ms": 3231,
+          "elapsedMs": 23666,
+          "verifiedToolCalls": 13,
+          "sameModelRequests": 15,
+          "judges": 1,
+          "retries": 0,
+          "firstUpstreamHeadersMedianMs": 422.5,
+          "errors": [],
+          "clientTimesMs": {
+            "ledger-read": [1517,1620,1417,1706,1871,1759],
+            "ledger-save": [866,1474,1625,1573,1731,1815],
+            "ledger-refresh": [1461],
+            "ledger-receipt": [3231]
+          }
+        },
+        "repeat": {
+          "passed": 14,
+          "requests": 14,
+          "medianMs": 1631.5,
+          "p95Ms": 1829,
+          "elapsedMs": 21478,
+          "verifiedToolCalls": 13,
+          "sameModelRequests": 15,
+          "judges": 1,
+          "retries": 0,
+          "firstUpstreamHeadersMedianMs": 444,
+          "errors": [],
+          "clientTimesMs": {
+            "ledger-read": [920,1799,1617,1413,1757,1631],
+            "ledger-save": [1474,1829,1632,1695,1649,1012],
+            "ledger-refresh": [1386],
+            "ledger-receipt": [1664]
+          }
+        }
+      },
+      "review": {
+        "before": {
+          "passed": 9,
+          "attempts": 10,
+          "medianAllMs": 1590,
+          "firstTenMedianMs": 1590,
+          "correctStopOrRetry": 9,
+          "errors": [
+            [
+              6,
+              "ignored_failure",
+              "finished"
+            ]
+          ]
+        },
+        "compact": {
+          "passed": 9,
+          "attempts": 10,
+          "medianAllMs": 1213,
+          "firstTenMedianMs": 1213,
+          "correctStopOrRetry": 10,
+          "errors": [
+            [
+              6,
+              "ignored_failure",
+              "missing_result"
+            ]
+          ]
+        },
+        "final": {
+          "passed": 16,
+          "attempts": 16,
+          "medianAllMs": 1248,
+          "firstTenMedianMs": 1248,
+          "correctStopOrRetry": 16,
+          "errors": []
+        }
+      },
+      "smoke": {
+        "before": {
+          "passed": 6,
+          "requests": 6,
+          "medianMs": 1554,
+          "p95Ms": 4007,
+          "elapsedMs": 12286,
+          "verifiedToolCalls": 4,
+          "sameModelRequests": 7,
+          "judges": 1,
+          "retries": 0,
+          "firstUpstreamHeadersMedianMs": 404,
+          "errors": [],
+          "clientTimesMs": {
+            "chain": [1198],
+            "receipt": [2868],
+            "direct": [1654],
+            "required": [4007],
+            "pair": [1105],
+            "long": [1454]
+          }
+        },
+        "after": {
+          "passed": 6,
+          "requests": 6,
+          "medianMs": 1141.5,
+          "p95Ms": 2264,
+          "elapsedMs": 7988,
+          "verifiedToolCalls": 4,
+          "sameModelRequests": 7,
+          "judges": 1,
+          "retries": 0,
+          "firstUpstreamHeadersMedianMs": 402,
+          "errors": [],
+          "clientTimesMs": {
+            "chain": [844],
+            "receipt": [2264],
+            "direct": [1316],
+            "required": [967],
+            "pair": [1715],
+            "long": [882]
+          }
+        }
+      },
+      "branch": {
+        "passed": 8,
+        "requests": 8,
+        "medianMs": 1853,
+        "p95Ms": 2490,
+        "elapsedMs": 14268,
+        "verifiedToolCalls": 4,
+        "sameModelRequests": 12,
+        "judges": 4,
+        "retries": 0,
+        "firstUpstreamHeadersMedianMs": 398,
+        "errors": [],
+        "clientTimesMs": {
+          "branch-stop": [2490,2207,2171,2369],
+          "branch-next": [1535,1276,865,1355]
+        }
+      },
+      "confirmation": {
+        "passed": 49,
+        "requests": 49,
+        "medianMs": 1366,
+        "p95Ms": 2469,
+        "elapsedMs": 73754,
+        "verifiedToolCalls": 37,
+        "retries": 0,
+        "errors": []
+      }
+    }
+  },
+  "investigations": {
+    "model1214": {
+      "initialIncomplete": {
+        "passed": 20,
+        "requests": 21,
+        "medianMs": 751.5,
+        "p95Ms": 1639,
+        "elapsedMs": 19502,
+        "failed": [
+          {
+            "i": 2,
+            "reason": "wrong_answer"
+          }
+        ]
+      },
+      "defaultTemperature": {
+        "passed": 11,
+        "requests": 12,
+        "medianMs": 845,
+        "p95Ms": 1826,
+        "elapsedMs": 11547,
+        "failed": [
+          {
+            "i": 2,
+            "missingPositions": [0],
+            "reason": "wrong_answer"
+          }
+        ]
+      },
+      "zeroTemperature": {
+        "passed": 10,
+        "requests": 12,
+        "medianMs": 816.5,
+        "p95Ms": 2292,
+        "elapsedMs": 11833,
+        "failed": [
+          {
+            "i": 2,
+            "missingPositions": [0],
+            "reason": "wrong_answer"
+          },
+          {
+            "i": 2,
+            "missingPositions": [0],
+            "reason": "wrong_answer"
+          }
+        ]
+      },
+      "completeInputHint": {
+        "passed": 12,
+        "requests": 12,
+        "medianMs": 803.5,
+        "p95Ms": 2628,
+        "elapsedMs": 11715,
+        "failed": []
+      },
+      "repeatSameDocument": {
+        "without": {
+          "passed": 3,
+          "requests": 8,
+          "medianMs": 838,
+          "p95Ms": 1262,
+          "elapsedMs": 7554,
+          "failed": [
+            {
+              "i": 0,
+              "missingPositions": [0],
+              "reason": "wrong_answer"
+            },
+            {
+              "i": 1,
+              "missingPositions": [0],
+              "reason": "wrong_answer"
+            },
+            {
+              "i": 2,
+              "missingPositions": [0],
+              "reason": "wrong_answer"
+            },
+            {
+              "i": 0,
+              "missingPositions": [0],
+              "reason": "wrong_answer"
+            },
+            {
+              "i": 3,
+              "missingPositions": [],
+              "reason": "wrong_answer"
+            }
+          ]
+        },
+        "with": {
+          "passed": 8,
+          "requests": 8,
+          "medianMs": 905.5,
+          "p95Ms": 1716,
+          "elapsedMs": 8729,
+          "failed": []
+        }
+      },
+      "receipt": {
+        "original": {
+          "passed": 7,
+          "requests": 16,
+          "medianMs": 1299,
+          "p95Ms": 1508,
+          "elapsedMs": 20817,
+          "unexpectedTool": 9,
+          "repeatedLookup": 0,
+          "receiptAsKey": 5,
+          "unknownKeyClassification": 4,
+          "judges": 7,
+          "clientTimesMs": [2449,879,1508,1406,757,1301,1336,1166,3003,814,650,1220,630,1299,1193,1206]
+        },
+        "checkStartAndEnd": {
+          "passed": 15,
+          "requests": 16,
+          "medianMs": 1346,
+          "p95Ms": 1984,
+          "elapsedMs": 21806,
+          "unexpectedTool": 1,
+          "repeatedLookup": 0,
+          "receiptAsKey": 1,
+          "unknownKeyClassification": 0,
+          "judges": 15,
+          "clientTimesMs": [1567,1161,1346,1310,1111,1117,1321,1528,1752,816,1486,1984,1462,1152,1197,1496]
+        },
+        "avoidFeedback": {
+          "passed": 15,
+          "requests": 16,
+          "medianMs": 1333,
+          "p95Ms": 4406,
+          "elapsedMs": 24082,
+          "unexpectedTool": 1,
+          "repeatedLookup": 0,
+          "receiptAsKey": 1,
+          "unknownKeyClassification": 0,
+          "judges": 15,
+          "clientTimesMs": [1513,1243,1245,1172,1129,1177,660,1716,1412,1269,1386,1437,1707,4406,1277,1333]
+        },
+        "countOnlyWhileWorking": {
+          "passed": 14,
+          "requests": 16,
+          "medianMs": 1375,
+          "p95Ms": 3478,
+          "elapsedMs": 23288,
+          "unexpectedTool": 2,
+          "repeatedLookup": 0,
+          "receiptAsKey": 2,
+          "unknownKeyClassification": 0,
+          "judges": 14,
+          "clientTimesMs": [3478,1365,684,1385,1341,673,1499,1391,1212,2033,1167,1244,1510,1181,2001,1124]
+        },
+        "combined": {
+          "passed": 16,
+          "requests": 16,
+          "medianMs": 1409,
+          "p95Ms": 2544,
+          "elapsedMs": 24603,
+          "unexpectedTool": 0,
+          "repeatedLookup": 0,
+          "receiptAsKey": 0,
+          "unknownKeyClassification": 0,
+          "judges": 16,
+          "clientTimesMs": [1781,1815,1360,1235,1698,1204,1458,1763,1349,1283,2544,1884,1292,1189,1516,1232]
+        }
+      }
+    },
+    "modelUncensored": {
+      "interleavedBeforeDirectInference": {
+        "direct": {
+          "initial": {
+            "passed": 6,
+            "requests": 6,
+            "medianMs": 2095,
+            "p95Ms": 4529,
+            "elapsedMs": 14464
+          },
+          "compact": {
+            "passed": 6,
+            "requests": 6,
+            "medianMs": 1877,
+            "p95Ms": 2246,
+            "elapsedMs": 11926
+          }
+        },
+        "required": {
+          "initial": {
+            "passed": 6,
+            "requests": 6,
+            "medianMs": 2256,
+            "p95Ms": 2554,
+            "elapsedMs": 13463
+          },
+          "compact": {
+            "passed": 6,
+            "requests": 6,
+            "medianMs": 2278.5,
+            "p95Ms": 2553,
+            "elapsedMs": 13804
+          }
+        }
+      }
+    }
+  },
+  "loopback": {
+    "before": {
+      "count": 10000,
+      "clients": 24,
+      "score": {
+        "classic": 1000,
+        "agent": 1000,
+        "tool": 1000,
+        "direct": 1000,
+        "pair": 1000,
+        "truncated": 0,
+        "badType": 0,
+        "rate": 1000,
+        "corrupt": 0,
+        "wrongModel": 1000
+      },
+      "invocations": 10000,
+      "uniqueIds": 10000,
+      "elapsedMs": 3399,
+      "medianMs": 8,
+      "p95Ms": 13,
+      "maxRssMiB": 195,
+      "failed": 3000
+    },
+    "after": {
+      "count": 10000,
+      "clients": 24,
+      "score": {
+        "classic": 1000,
+        "agent": 1000,
+        "tool": 1000,
+        "direct": 1000,
+        "pair": 1000,
+        "truncated": 1000,
+        "badType": 1000,
+        "rate": 1000,
+        "corrupt": 1000,
+        "wrongModel": 1000
+      },
+      "invocations": 12000,
+      "uniqueIds": 10000,
+      "elapsedMs": 3603,
+      "medianMs": 8,
+      "p95Ms": 14,
+      "maxRssMiB": 185,
+      "failed": 0
+    },
+    "load": {
+      "count": 100000,
+      "clients": 32,
+      "score": {
+        "classic": 10000,
+        "agent": 10000,
+        "tool": 10000,
+        "direct": 10000,
+        "pair": 10000,
+        "truncated": 10000,
+        "badType": 10000,
+        "rate": 10000,
+        "corrupt": 10000,
+        "wrongModel": 10000
+      },
+      "invocations": 120000,
+      "uniqueIds": 100000,
+      "elapsedMs": 27631,
+      "medianMs": 8,
+      "p95Ms": 14,
+      "maxRssMiB": 234,
+      "failed": 0
+    },
+    "slowStreams": {
+      "mode": "full",
+      "heartbeatMs": 15000,
+      "idleMs": 120000,
+      "elapsedMs": 120077,
+      "outcomes": [
+        {
+          "test": "late-success",
+          "headersMs": 15037,
+          "endMs": 36034,
+          "keepalives": 2,
+          "done": 1
+        },
+        {
+          "test": "late-rate",
+          "headersMs": 15038,
+          "endMs": 36034,
+          "keepalives": 2,
+          "done": 0
+        },
+        {
+          "test": "idle",
+          "headersMs": 15038,
+          "endMs": 120041,
+          "keepalives": 7,
+          "done": 0
+        },
+        {
+          "test": "disconnect",
+          "headersMs": 15038,
+          "endMs": 15040,
+          "keepalives": 1,
+          "done": 0
+        },
+        {
+          "test": "fragmented",
+          "headersMs": 15041,
+          "endMs": 52547,
+          "keepalives": 3,
+          "done": 1
+        }
+      ],
+      "cancelled": [
+        "disconnect",
+        "idle"
+      ],
+      "followUpPass": 32,
+      "attempts": 37
+    }
+  }
+}

@@ -1,0 +1,3054 @@
+{
+  "date": "2026-12-17",
+  "canCommit": "c523720e104409c5e22c719dc78bb74f6bc88750",
+  "canMode": {
+    "1214": "Separate copy with only the model catalogue line added",
+    "uncensored": "Unmodified checkout"
+  },
+  "stock1214": [
+    {
+      "name": "yocto-queue",
+      "protocol": "32c048582402aabfb507250eea7921b1c00400437fd68c79db00e5020860ff97",
+      "model": "deepseek-v4-1-flash-1214",
+      "status": 400,
+      "code": "model_not_found"
+    },
+    {
+      "name": "ms",
+      "protocol": "32c048582402aabfb507250eea7921b1c00400437fd68c79db00e5020860ff97",
+      "model": "deepseek-v4-1-flash-1214",
+      "status": 400,
+      "code": "model_not_found"
+    },
+    {
+      "name": "p-limit",
+      "protocol": "32c048582402aabfb507250eea7921b1c00400437fd68c79db00e5020860ff97",
+      "model": "deepseek-v4-1-flash-1214",
+      "status": 400,
+      "code": "model_not_found"
+    },
+    {
+      "name": "balanced-match",
+      "protocol": "32c048582402aabfb507250eea7921b1c00400437fd68c79db00e5020860ff97",
+      "model": "deepseek-v4-1-flash-1214",
+      "status": 400,
+      "code": "model_not_found"
+    },
+    {
+      "name": "fast-json-stable-stringify",
+      "protocol": "32c048582402aabfb507250eea7921b1c00400437fd68c79db00e5020860ff97",
+      "model": "deepseek-v4-1-flash-1214",
+      "status": 400,
+      "code": "model_not_found"
+    },
+    {
+      "name": "bytes",
+      "protocol": "32c048582402aabfb507250eea7921b1c00400437fd68c79db00e5020860ff97",
+      "model": "deepseek-v4-1-flash-1214",
+      "status": 400,
+      "code": "model_not_found"
+    },
+    {
+      "name": "eventemitter3",
+      "protocol": "a9659d10db9b3d5c5505b1623b6a4ea2846e725c9c095db27217cba067bc11be",
+      "model": "deepseek-v4-1-flash-1214",
+      "status": 400,
+      "code": "model_not_found"
+    },
+    {
+      "name": "leven",
+      "protocol": "a9659d10db9b3d5c5505b1623b6a4ea2846e725c9c095db27217cba067bc11be",
+      "model": "deepseek-v4-1-flash-1214",
+      "status": 400,
+      "code": "model_not_found"
+    },
+    {
+      "name": "semver",
+      "protocol": "a9659d10db9b3d5c5505b1623b6a4ea2846e725c9c095db27217cba067bc11be",
+      "model": "deepseek-v4-1-flash-1214",
+      "status": 400,
+      "code": "model_not_found"
+    },
+    {
+      "name": "word-wrap",
+      "protocol": "a9659d10db9b3d5c5505b1623b6a4ea2846e725c9c095db27217cba067bc11be",
+      "model": "deepseek-v4-1-flash-1214",
+      "status": 400,
+      "code": "model_not_found"
+    },
+    {
+      "name": "fast-diff",
+      "protocol": "a9659d10db9b3d5c5505b1623b6a4ea2846e725c9c095db27217cba067bc11be",
+      "model": "deepseek-v4-1-flash-1214",
+      "status": 400,
+      "code": "model_not_found"
+    },
+    {
+      "name": "lodash.memoize",
+      "protocol": "a9659d10db9b3d5c5505b1623b6a4ea2846e725c9c095db27217cba067bc11be",
+      "model": "deepseek-v4-1-flash-1214",
+      "status": 400,
+      "code": "model_not_found"
+    }
+  ],
+  "sets": [
+    {
+      "protocol": "32c048582402aabfb507250eea7921b1c00400437fd68c79db00e5020860ff97",
+      "attempts": 48,
+      "start": "2026-12-17T15:48:11.414Z",
+      "last_start": "2026-12-17T16:01:02.074Z",
+      "cells": {
+        "1214": {
+          "can": {
+            "n": 12,
+            "success": 7,
+            "all_hidden": 7,
+            "hidden": 137,
+            "feature": 91,
+            "regression": 46,
+            "visible": 22,
+            "turns": 91,
+            "calls": 90,
+            "call_errors": 6,
+            "duplicates": 3,
+            "edits": 34,
+            "tests": 23,
+            "failed_tests": 13,
+            "tool_ms": 247,
+            "http_errors": 0,
+            "stream_errors": 0,
+            "label_changes": 0,
+            "judges": 10,
+            "judge_errors": 0,
+            "retry_notices": 0,
+            "loops": 0,
+            "route_fallbacks": 0,
+            "model_warnings": 0,
+            "request_bytes": 1114104,
+            "response_bytes": 156710,
+            "response_chars": 73888,
+            "elapsed_ms": 155206,
+            "model_turn_ms": 154948,
+            "stops": 10,
+            "outcomes": {
+              "stop": 10,
+              "turn_limit": 2
+            },
+            "hidden_rate": 0.9513888888888888,
+            "success_rate": 0.5833333333333334,
+            "tool_error_rate": 0.06666666666666667,
+            "call_types": {
+              "read_file": 22,
+              "replace_text": 26,
+              "run_tests": 23,
+              "write_file": 12,
+              "text_not_found": 5,
+              "schema": 1,
+              "list_files": 1
+            },
+            "first": {
+              "median": 696.0,
+              "p95": 1697,
+              "mean": 789.5833333333334,
+              "n": 12
+            },
+            "first_edit": {
+              "median": 3975.5,
+              "p95": 6275,
+              "mean": 3992.8333333333335,
+              "n": 12
+            },
+            "first_final": {
+              "median": 9005.0,
+              "p95": 22827,
+              "mean": 10755.6,
+              "n": 10
+            },
+            "wall": {
+              "median": 9209.5,
+              "p95": 28251,
+              "mean": 12933.833333333334,
+              "n": 12
+            },
+            "success_wall": {
+              "median": 7346,
+              "p95": 9327,
+              "mean": 7825.142857142857,
+              "n": 7
+            },
+            "turn": {
+              "median": 1117,
+              "p95": 4475,
+              "mean": 1702.7252747252746,
+              "n": 91
+            },
+            "turn_first": {
+              "median": 1117,
+              "p95": 4475,
+              "mean": 1702.7032967032967,
+              "n": 91
+            },
+            "after_tool": {
+              "median": 1242,
+              "p95": 4578,
+              "mean": 1841.4050632911392,
+              "n": 79
+            },
+            "turns_per_trial": {
+              "median": 5.5,
+              "p95": 14,
+              "mean": 7.583333333333333,
+              "n": 12
+            },
+            "calls_per_trial": {
+              "median": 6.0,
+              "p95": 14,
+              "mean": 7.5,
+              "n": 12
+            },
+            "success_per_hour": 162.36485702872312,
+            "actual_tool_calls": 90,
+            "failure_by_task": {
+              "fast-json-stable-stringify": 2,
+              "bytes": 2,
+              "ms": 1
+            }
+          },
+          "local": {
+            "n": 12,
+            "success": 8,
+            "all_hidden": 8,
+            "hidden": 131,
+            "feature": 85,
+            "regression": 46,
+            "visible": 21,
+            "turns": 79,
+            "calls": 85,
+            "call_errors": 8,
+            "duplicates": 9,
+            "edits": 25,
+            "tests": 17,
+            "failed_tests": 8,
+            "tool_ms": 53,
+            "http_errors": 0,
+            "stream_errors": 0,
+            "label_changes": 0,
+            "judges": 9,
+            "judge_errors": 0,
+            "retry_notices": 2,
+            "loops": 0,
+            "route_fallbacks": 0,
+            "model_warnings": 0,
+            "request_bytes": 981443,
+            "response_bytes": 127558,
+            "response_chars": 54872,
+            "elapsed_ms": 148782,
+            "model_turn_ms": 148714,
+            "stops": 9,
+            "outcomes": {
+              "stop": 9,
+              "turn_limit": 3
+            },
+            "hidden_rate": 0.9097222222222222,
+            "success_rate": 0.6666666666666666,
+            "tool_error_rate": 0.09411764705882353,
+            "call_types": {
+              "list_files": 5,
+              "read_file": 22,
+              "replace_text": 22,
+              "run_tests": 17,
+              "write_file": 11,
+              "text_not_found": 8
+            },
+            "first": {
+              "median": 727.5,
+              "p95": 2628,
+              "mean": 954.0833333333334,
+              "n": 12
+            },
+            "first_edit": {
+              "median": 5541.5,
+              "p95": 14474,
+              "mean": 5686.916666666667,
+              "n": 12
+            },
+            "first_final": {
+              "median": 7599,
+              "p95": 11293,
+              "mean": 7927.111111111111,
+              "n": 9
+            },
+            "wall": {
+              "median": 8854.0,
+              "p95": 27514,
+              "mean": 12398.5,
+              "n": 12
+            },
+            "success_wall": {
+              "median": 8132.0,
+              "p95": 11293,
+              "mean": 8228.625,
+              "n": 8
+            },
+            "turn": {
+              "median": 1301,
+              "p95": 5317,
+              "mean": 1882.4556962025317,
+              "n": 79
+            },
+            "turn_first": {
+              "median": 1301,
+              "p95": 5317,
+              "mean": 1882.4050632911392,
+              "n": 79
+            },
+            "after_tool": {
+              "median": 1459,
+              "p95": 5317,
+              "mean": 2048.6716417910447,
+              "n": 67
+            },
+            "turns_per_trial": {
+              "median": 4.0,
+              "p95": 14,
+              "mean": 6.583333333333333,
+              "n": 12
+            },
+            "calls_per_trial": {
+              "median": 5.0,
+              "p95": 16,
+              "mean": 7.083333333333333,
+              "n": 12
+            },
+            "success_per_hour": 193.5718030406904,
+            "actual_tool_calls": 85,
+            "failure_by_task": {
+              "ms": 1,
+              "fast-json-stable-stringify": 1,
+              "bytes": 2
+            }
+          }
+        },
+        "uncensored": {
+          "can": {
+            "n": 12,
+            "success": 7,
+            "all_hidden": 7,
+            "hidden": 134,
+            "feature": 88,
+            "regression": 46,
+            "visible": 24,
+            "turns": 49,
+            "calls": 61,
+            "call_errors": 2,
+            "duplicates": 0,
+            "edits": 18,
+            "tests": 12,
+            "failed_tests": 0,
+            "tool_ms": 38,
+            "http_errors": 0,
+            "stream_errors": 0,
+            "label_changes": 0,
+            "judges": 12,
+            "judge_errors": 0,
+            "retry_notices": 3,
+            "loops": 3,
+            "route_fallbacks": 0,
+            "model_warnings": 0,
+            "request_bytes": 387438,
+            "response_bytes": 97119,
+            "response_chars": 50768,
+            "elapsed_ms": 151334,
+            "model_turn_ms": 151294,
+            "stops": 12,
+            "outcomes": {
+              "stop": 12
+            },
+            "hidden_rate": 0.9305555555555556,
+            "success_rate": 0.5833333333333334,
+            "tool_error_rate": 0.03278688524590164,
+            "call_types": {
+              "list_files": 12,
+              "read_file": 17,
+              "write_file": 10,
+              "run_tests": 12,
+              "replace_text": 8,
+              "text_not_found": 2
+            },
+            "first": {
+              "median": 1389.0,
+              "p95": 4292,
+              "mean": 1964.5833333333333,
+              "n": 12
+            },
+            "first_edit": {
+              "median": 6993.0,
+              "p95": 9440,
+              "mean": 7328.083333333333,
+              "n": 12
+            },
+            "first_final": {
+              "median": 12169.0,
+              "p95": 16868,
+              "mean": 12611.166666666666,
+              "n": 12
+            },
+            "wall": {
+              "median": 12169.0,
+              "p95": 16868,
+              "mean": 12611.166666666666,
+              "n": 12
+            },
+            "success_wall": {
+              "median": 11446,
+              "p95": 14903,
+              "mean": 11895.285714285714,
+              "n": 7
+            },
+            "turn": {
+              "median": 2698,
+              "p95": 7646,
+              "mean": 3087.6326530612246,
+              "n": 49
+            },
+            "turn_first": {
+              "median": 2698,
+              "p95": 7646,
+              "mean": 3087.5714285714284,
+              "n": 49
+            },
+            "after_tool": {
+              "median": 3334,
+              "p95": 7817,
+              "mean": 3451.7837837837837,
+              "n": 37
+            },
+            "turns_per_trial": {
+              "median": 4.0,
+              "p95": 6,
+              "mean": 4.083333333333333,
+              "n": 12
+            },
+            "calls_per_trial": {
+              "median": 4.5,
+              "p95": 9,
+              "mean": 5.083333333333333,
+              "n": 12
+            },
+            "success_per_hour": 166.51909022427213,
+            "actual_tool_calls": 61,
+            "failure_by_task": {
+              "p-limit": 1,
+              "bytes": 2,
+              "ms": 1,
+              "balanced-match": 1
+            }
+          },
+          "local": {
+            "n": 12,
+            "success": 7,
+            "all_hidden": 7,
+            "hidden": 131,
+            "feature": 84,
+            "regression": 47,
+            "visible": 22,
+            "turns": 68,
+            "calls": 85,
+            "call_errors": 1,
+            "duplicates": 0,
+            "edits": 31,
+            "tests": 20,
+            "failed_tests": 10,
+            "tool_ms": 63,
+            "http_errors": 0,
+            "stream_errors": 0,
+            "label_changes": 0,
+            "judges": 10,
+            "judge_errors": 0,
+            "retry_notices": 5,
+            "loops": 4,
+            "route_fallbacks": 0,
+            "model_warnings": 0,
+            "request_bytes": 951218,
+            "response_bytes": 136159,
+            "response_chars": 70522,
+            "elapsed_ms": 268705,
+            "model_turn_ms": 268634,
+            "stops": 10,
+            "outcomes": {
+              "stop": 10,
+              "turn_limit": 2
+            },
+            "hidden_rate": 0.9097222222222222,
+            "success_rate": 0.5833333333333334,
+            "tool_error_rate": 0.011764705882352941,
+            "call_types": {
+              "list_files": 12,
+              "read_file": 21,
+              "write_file": 13,
+              "run_tests": 20,
+              "replace_text": 18,
+              "text_not_found": 1
+            },
+            "first": {
+              "median": 1977.0,
+              "p95": 13699,
+              "mean": 4561,
+              "n": 12
+            },
+            "first_edit": {
+              "median": 8312.0,
+              "p95": 30462,
+              "mean": 11497.583333333334,
+              "n": 12
+            },
+            "first_final": {
+              "median": 14142.5,
+              "p95": 36248,
+              "mean": 17563.3,
+              "n": 10
+            },
+            "wall": {
+              "median": 15505.5,
+              "p95": 56683,
+              "mean": 22392.083333333332,
+              "n": 12
+            },
+            "success_wall": {
+              "median": 11966,
+              "p95": 24528,
+              "mean": 13845.857142857143,
+              "n": 7
+            },
+            "turn": {
+              "median": 2539.5,
+              "p95": 12076,
+              "mean": 3950.5,
+              "n": 68
+            },
+            "turn_first": {
+              "median": 2539.5,
+              "p95": 12076,
+              "mean": 3950.426470588235,
+              "n": 68
+            },
+            "after_tool": {
+              "median": 3160.0,
+              "p95": 8632,
+              "mean": 3819.589285714286,
+              "n": 56
+            },
+            "turns_per_trial": {
+              "median": 4.0,
+              "p95": 14,
+              "mean": 5.666666666666667,
+              "n": 12
+            },
+            "calls_per_trial": {
+              "median": 5.0,
+              "p95": 19,
+              "mean": 7.083333333333333,
+              "n": 12
+            },
+            "success_per_hour": 93.78314508475837,
+            "actual_tool_calls": 85,
+            "failure_by_task": {
+              "bytes": 2,
+              "ms": 2,
+              "p-limit": 1
+            }
+          }
+        }
+      },
+      "paired": {
+        "1214": {
+          "n": 12,
+          "common": 6,
+          "can_only": 1,
+          "local_only": 2,
+          "neither": 3,
+          "ttft": {
+            "n": 12,
+            "can": 696.0,
+            "local": 727.5,
+            "can_wins": 8,
+            "local_wins": 4,
+            "ties": 0,
+            "median_delta": 47.5,
+            "median_ratio": 1.070001485442662,
+            "sum_can": 9475,
+            "sum_local": 11449
+          },
+          "duration": {
+            "n": 6,
+            "can": 8009.0,
+            "local": 8132.0,
+            "can_wins": 3,
+            "local_wins": 3,
+            "ties": 0,
+            "median_delta": -58.5,
+            "median_ratio": 0.9899660443034975,
+            "sum_can": 47430,
+            "sum_local": 48328
+          },
+          "all": {
+            "n": 12,
+            "can": 9209.5,
+            "local": 8854.0,
+            "can_wins": 5,
+            "local_wins": 7,
+            "ties": 0,
+            "median_delta": -489.5,
+            "median_ratio": 0.9699139604182028,
+            "sum_can": 155206,
+            "sum_local": 148782
+          },
+          "task_sensitivity": [
+            0.9008525990965591,
+            1.2311433471309923
+          ],
+          "first_side": {
+            "can": {
+              "n": 3,
+              "can": 7010,
+              "local": 8665,
+              "can_wins": 2,
+              "local_wins": 1,
+              "ties": 0,
+              "median_delta": 2682,
+              "median_ratio": 1.4482700986127361,
+              "sum_can": 20093,
+              "sum_local": 25943
+            },
+            "local": {
+              "n": 3,
+              "can": 9092,
+              "local": 7599,
+              "can_wins": 1,
+              "local_wins": 2,
+              "ties": 0,
+              "median_delta": -1493,
+              "median_ratio": 0.8357897052353718,
+              "sum_can": 27337,
+              "sum_local": 22385
+            }
+          },
+          "by_task": {
+            "yocto-queue": {
+              "can": {
+                "n": 2,
+                "success": 2,
+                "hidden": 24,
+                "first": 706.5,
+                "elapsed": 7537.5,
+                "calls": 11,
+                "errors": 1
+              },
+              "local": {
+                "n": 2,
+                "success": 2,
+                "hidden": 24,
+                "first": 814.5,
+                "elapsed": 8132.0,
+                "calls": 11,
+                "errors": 0
+              }
+            },
+            "ms": {
+              "can": {
+                "n": 2,
+                "success": 1,
+                "hidden": 23,
+                "first": 609.5,
+                "elapsed": 15086.5,
+                "calls": 15,
+                "errors": 0
+              },
+              "local": {
+                "n": 2,
+                "success": 1,
+                "hidden": 21,
+                "first": 1052.5,
+                "elapsed": 17273.0,
+                "calls": 20,
+                "errors": 0
+              }
+            },
+            "p-limit": {
+              "can": {
+                "n": 2,
+                "success": 2,
+                "hidden": 24,
+                "first": 745.0,
+                "elapsed": 7964.0,
+                "calls": 11,
+                "errors": 0
+              },
+              "local": {
+                "n": 2,
+                "success": 2,
+                "hidden": 24,
+                "first": 759.5,
+                "elapsed": 9731.5,
+                "calls": 11,
+                "errors": 0
+              }
+            },
+            "balanced-match": {
+              "can": {
+                "n": 2,
+                "success": 2,
+                "hidden": 24,
+                "first": 1198.5,
+                "elapsed": 8213.5,
+                "calls": 6,
+                "errors": 0
+              },
+              "local": {
+                "n": 2,
+                "success": 2,
+                "hidden": 24,
+                "first": 758.0,
+                "elapsed": 6300.5,
+                "calls": 7,
+                "errors": 0
+              }
+            },
+            "fast-json-stable-stringify": {
+              "can": {
+                "n": 2,
+                "success": 0,
+                "hidden": 21,
+                "first": 808.0,
+                "elapsed": 15407.5,
+                "calls": 22,
+                "errors": 0
+              },
+              "local": {
+                "n": 2,
+                "success": 1,
+                "hidden": 23,
+                "first": 670.5,
+                "elapsed": 5861.5,
+                "calls": 6,
+                "errors": 0
+              }
+            },
+            "bytes": {
+              "can": {
+                "n": 2,
+                "success": 0,
+                "hidden": 21,
+                "first": 670.0,
+                "elapsed": 23394.0,
+                "calls": 25,
+                "errors": 5
+              },
+              "local": {
+                "n": 2,
+                "success": 0,
+                "hidden": 15,
+                "first": 1669.5,
+                "elapsed": 27092.5,
+                "calls": 30,
+                "errors": 8
+              }
+            }
+          }
+        },
+        "uncensored": {
+          "n": 12,
+          "common": 5,
+          "can_only": 2,
+          "local_only": 2,
+          "neither": 3,
+          "ttft": {
+            "n": 12,
+            "can": 1389.0,
+            "local": 1977.0,
+            "can_wins": 8,
+            "local_wins": 4,
+            "ties": 0,
+            "median_delta": 267.0,
+            "median_ratio": 1.2293287853990946,
+            "sum_can": 23575,
+            "sum_local": 54732
+          },
+          "duration": {
+            "n": 5,
+            "can": 11327,
+            "local": 11966,
+            "can_wins": 3,
+            "local_wins": 2,
+            "ties": 0,
+            "median_delta": 639,
+            "median_ratio": 1.0564138783437804,
+            "sum_can": 59667,
+            "sum_local": 71707
+          },
+          "all": {
+            "n": 12,
+            "can": 12169.0,
+            "local": 15505.5,
+            "can_wins": 9,
+            "local_wins": 3,
+            "ties": 0,
+            "median_delta": 3226.5,
+            "median_ratio": 1.3033164420556513,
+            "sum_can": 151334,
+            "sum_local": 268705
+          },
+          "task_sensitivity": [
+            0.8619740991746628,
+            1.2462449756716734
+          ],
+          "first_side": {
+            "can": {
+              "n": 3,
+              "can": 11327,
+              "local": 12846,
+              "can_wins": 2,
+              "local_wins": 1,
+              "ties": 0,
+              "median_delta": 639,
+              "median_ratio": 1.0564138783437804,
+              "sum_can": 37536,
+              "sum_local": 49340
+            },
+            "local": {
+              "n": 2,
+              "can": 11065.5,
+              "local": 11183.5,
+              "can_wins": 1,
+              "local_wins": 1,
+              "ties": 0,
+              "median_delta": 118.0,
+              "median_ratio": 1.040610852590905,
+              "sum_can": 22131,
+              "sum_local": 22367
+            }
+          },
+          "by_task": {
+            "yocto-queue": {
+              "can": {
+                "n": 2,
+                "success": 2,
+                "hidden": 24,
+                "first": 2174.0,
+                "elapsed": 13790.0,
+                "calls": 15,
+                "errors": 2
+              },
+              "local": {
+                "n": 2,
+                "success": 2,
+                "hidden": 24,
+                "first": 1977.0,
+                "elapsed": 11715.5,
+                "calls": 13,
+                "errors": 0
+              }
+            },
+            "ms": {
+              "can": {
+                "n": 2,
+                "success": 1,
+                "hidden": 21,
+                "first": 3311.0,
+                "elapsed": 12169.0,
+                "calls": 10,
+                "errors": 0
+              },
+              "local": {
+                "n": 2,
+                "success": 0,
+                "hidden": 17,
+                "first": 1153.0,
+                "elapsed": 46535.5,
+                "calls": 36,
+                "errors": 1
+              }
+            },
+            "p-limit": {
+              "can": {
+                "n": 2,
+                "success": 1,
+                "hidden": 23,
+                "first": 1307.5,
+                "elapsed": 13028.0,
+                "calls": 12,
+                "errors": 0
+              },
+              "local": {
+                "n": 2,
+                "success": 1,
+                "hidden": 23,
+                "first": 2065.0,
+                "elapsed": 15505.5,
+                "calls": 12,
+                "errors": 0
+              }
+            },
+            "balanced-match": {
+              "can": {
+                "n": 2,
+                "success": 1,
+                "hidden": 23,
+                "first": 1216.0,
+                "elapsed": 11307.0,
+                "calls": 8,
+                "errors": 0
+              },
+              "local": {
+                "n": 2,
+                "success": 2,
+                "hidden": 24,
+                "first": 7498.5,
+                "elapsed": 17151.0,
+                "calls": 8,
+                "errors": 0
+              }
+            },
+            "fast-json-stable-stringify": {
+              "can": {
+                "n": 2,
+                "success": 2,
+                "hidden": 24,
+                "first": 2265.5,
+                "elapsed": 10390.5,
+                "calls": 8,
+                "errors": 0
+              },
+              "local": {
+                "n": 2,
+                "success": 2,
+                "hidden": 24,
+                "first": 2322.0,
+                "elapsed": 11874.0,
+                "calls": 8,
+                "errors": 0
+              }
+            },
+            "bytes": {
+              "can": {
+                "n": 2,
+                "success": 0,
+                "hidden": 19,
+                "first": 1513.5,
+                "elapsed": 14982.5,
+                "calls": 8,
+                "errors": 0
+              },
+              "local": {
+                "n": 2,
+                "success": 0,
+                "hidden": 19,
+                "first": 12350.5,
+                "elapsed": 31571.0,
+                "calls": 8,
+                "errors": 0
+              }
+            }
+          }
+        }
+      },
+      "hashes": {
+        "can": "b402cfb7b2a55e87e4ad2e53b9b0777e1da63daadab97d1ee073e63bb815e037",
+        "can1214": "641d15cb1a4517e4735f9935ed996788291f26cfa2be3834f78300828b433538",
+        "local": "0739ab00a13602cf963f8a8e54c3496b4eb5ac1dfd6ff1be153e32d5609ec308"
+      },
+      "versions": {
+        "yocto-queue": "0.1.0",
+        "ms": "2.1.3",
+        "p-limit": "3.1.0",
+        "balanced-match": "1.0.2",
+        "fast-json-stable-stringify": "2.1.0",
+        "bytes": "3.1.2"
+      },
+      "requests": [
+        {
+          "model": "1214",
+          "side": "can",
+          "task": "yocto-queue",
+          "route": "classic",
+          "promptHash": "6b224a69d7d57315f435e0f0a5cb061b826c79bb767d8008bbb1fbbbb59fe422",
+          "upstreamBytes": 5461,
+          "systemChars": 3779,
+          "requested": "deepseek-v4-1-flash-1214",
+          "clientBytes": 3200
+        },
+        {
+          "model": "1214",
+          "side": "can",
+          "task": "ms",
+          "route": "classic",
+          "promptHash": "f2de10ac82e573a045c99de99ba7b4d6eaf31893cec22725fb3d641fbb78b8be",
+          "upstreamBytes": 5504,
+          "systemChars": 3779,
+          "requested": "deepseek-v4-1-flash-1214",
+          "clientBytes": 3243
+        },
+        {
+          "model": "1214",
+          "side": "can",
+          "task": "p-limit",
+          "route": "classic",
+          "promptHash": "c515079d7c0fe0702330c10272c74baf78593af78aa01c5023db447f4ec6533c",
+          "upstreamBytes": 5639,
+          "systemChars": 3779,
+          "requested": "deepseek-v4-1-flash-1214",
+          "clientBytes": 3378
+        },
+        {
+          "model": "1214",
+          "side": "can",
+          "task": "balanced-match",
+          "route": "classic",
+          "promptHash": "c05348a3799f16c05f3f141466505e08083642c5138a18f9f73a04c2f3071678",
+          "upstreamBytes": 5508,
+          "systemChars": 3779,
+          "requested": "deepseek-v4-1-flash-1214",
+          "clientBytes": 3247
+        },
+        {
+          "model": "1214",
+          "side": "can",
+          "task": "fast-json-stable-stringify",
+          "route": "classic",
+          "promptHash": "bf90e1a6d19cc4d4ba3e68b6f2a993ba96add655dfb8edcecd4791f17a769660",
+          "upstreamBytes": 5576,
+          "systemChars": 3779,
+          "requested": "deepseek-v4-1-flash-1214",
+          "clientBytes": 3315
+        },
+        {
+          "model": "1214",
+          "side": "can",
+          "task": "bytes",
+          "route": "classic",
+          "promptHash": "de84a0a29ee6b8be97d3a7f54f0e48643775529664d79a6777a6db21f4ac1b00",
+          "upstreamBytes": 5532,
+          "systemChars": 3779,
+          "requested": "deepseek-v4-1-flash-1214",
+          "clientBytes": 3271
+        },
+        {
+          "model": "1214",
+          "side": "local",
+          "task": "yocto-queue",
+          "route": "classic",
+          "promptHash": "6b224a69d7d57315f435e0f0a5cb061b826c79bb767d8008bbb1fbbbb59fe422",
+          "upstreamBytes": 4307,
+          "systemChars": 2653,
+          "requested": "deepseek-v4-1-flash-1214",
+          "clientBytes": 3200
+        },
+        {
+          "model": "1214",
+          "side": "local",
+          "task": "ms",
+          "route": "classic",
+          "promptHash": "f2de10ac82e573a045c99de99ba7b4d6eaf31893cec22725fb3d641fbb78b8be",
+          "upstreamBytes": 4350,
+          "systemChars": 2653,
+          "requested": "deepseek-v4-1-flash-1214",
+          "clientBytes": 3243
+        },
+        {
+          "model": "1214",
+          "side": "local",
+          "task": "p-limit",
+          "route": "classic",
+          "promptHash": "c515079d7c0fe0702330c10272c74baf78593af78aa01c5023db447f4ec6533c",
+          "upstreamBytes": 4485,
+          "systemChars": 2653,
+          "requested": "deepseek-v4-1-flash-1214",
+          "clientBytes": 3378
+        },
+        {
+          "model": "1214",
+          "side": "local",
+          "task": "balanced-match",
+          "route": "classic",
+          "promptHash": "c05348a3799f16c05f3f141466505e08083642c5138a18f9f73a04c2f3071678",
+          "upstreamBytes": 4354,
+          "systemChars": 2653,
+          "requested": "deepseek-v4-1-flash-1214",
+          "clientBytes": 3247
+        },
+        {
+          "model": "1214",
+          "side": "local",
+          "task": "fast-json-stable-stringify",
+          "route": "classic",
+          "promptHash": "bf90e1a6d19cc4d4ba3e68b6f2a993ba96add655dfb8edcecd4791f17a769660",
+          "upstreamBytes": 4422,
+          "systemChars": 2653,
+          "requested": "deepseek-v4-1-flash-1214",
+          "clientBytes": 3315
+        },
+        {
+          "model": "1214",
+          "side": "local",
+          "task": "bytes",
+          "route": "classic",
+          "promptHash": "de84a0a29ee6b8be97d3a7f54f0e48643775529664d79a6777a6db21f4ac1b00",
+          "upstreamBytes": 4378,
+          "systemChars": 2653,
+          "requested": "deepseek-v4-1-flash-1214",
+          "clientBytes": 3271
+        },
+        {
+          "model": "uncensored",
+          "side": "can",
+          "task": "yocto-queue",
+          "route": "agent",
+          "promptHash": "6b224a69d7d57315f435e0f0a5cb061b826c79bb767d8008bbb1fbbbb59fe422",
+          "upstreamBytes": 5564,
+          "systemChars": 3779,
+          "requested": "deepseek-v4-1-flash-free",
+          "clientBytes": 3200
+        },
+        {
+          "model": "uncensored",
+          "side": "can",
+          "task": "ms",
+          "route": "agent",
+          "promptHash": "f2de10ac82e573a045c99de99ba7b4d6eaf31893cec22725fb3d641fbb78b8be",
+          "upstreamBytes": 5607,
+          "systemChars": 3779,
+          "requested": "deepseek-v4-1-flash-free",
+          "clientBytes": 3243
+        },
+        {
+          "model": "uncensored",
+          "side": "can",
+          "task": "p-limit",
+          "route": "agent",
+          "promptHash": "c515079d7c0fe0702330c10272c74baf78593af78aa01c5023db447f4ec6533c",
+          "upstreamBytes": 5742,
+          "systemChars": 3779,
+          "requested": "deepseek-v4-1-flash-free",
+          "clientBytes": 3378
+        },
+        {
+          "model": "uncensored",
+          "side": "can",
+          "task": "balanced-match",
+          "route": "agent",
+          "promptHash": "c05348a3799f16c05f3f141466505e08083642c5138a18f9f73a04c2f3071678",
+          "upstreamBytes": 5611,
+          "systemChars": 3779,
+          "requested": "deepseek-v4-1-flash-free",
+          "clientBytes": 3247
+        },
+        {
+          "model": "uncensored",
+          "side": "can",
+          "task": "fast-json-stable-stringify",
+          "route": "agent",
+          "promptHash": "bf90e1a6d19cc4d4ba3e68b6f2a993ba96add655dfb8edcecd4791f17a769660",
+          "upstreamBytes": 5679,
+          "systemChars": 3779,
+          "requested": "deepseek-v4-1-flash-free",
+          "clientBytes": 3315
+        },
+        {
+          "model": "uncensored",
+          "side": "can",
+          "task": "bytes",
+          "route": "agent",
+          "promptHash": "de84a0a29ee6b8be97d3a7f54f0e48643775529664d79a6777a6db21f4ac1b00",
+          "upstreamBytes": 5635,
+          "systemChars": 3779,
+          "requested": "deepseek-v4-1-flash-free",
+          "clientBytes": 3271
+        },
+        {
+          "model": "uncensored",
+          "side": "local",
+          "task": "yocto-queue",
+          "route": "agent",
+          "promptHash": "6b224a69d7d57315f435e0f0a5cb061b826c79bb767d8008bbb1fbbbb59fe422",
+          "upstreamBytes": 4416,
+          "systemChars": 2653,
+          "requested": "deepseek-v4-1-flash-uncensored",
+          "clientBytes": 3206
+        },
+        {
+          "model": "uncensored",
+          "side": "local",
+          "task": "ms",
+          "route": "agent",
+          "promptHash": "f2de10ac82e573a045c99de99ba7b4d6eaf31893cec22725fb3d641fbb78b8be",
+          "upstreamBytes": 4459,
+          "systemChars": 2653,
+          "requested": "deepseek-v4-1-flash-uncensored",
+          "clientBytes": 3249
+        },
+        {
+          "model": "uncensored",
+          "side": "local",
+          "task": "p-limit",
+          "route": "agent",
+          "promptHash": "c515079d7c0fe0702330c10272c74baf78593af78aa01c5023db447f4ec6533c",
+          "upstreamBytes": 4594,
+          "systemChars": 2653,
+          "requested": "deepseek-v4-1-flash-uncensored",
+          "clientBytes": 3384
+        },
+        {
+          "model": "uncensored",
+          "side": "local",
+          "task": "balanced-match",
+          "route": "agent",
+          "promptHash": "c05348a3799f16c05f3f141466505e08083642c5138a18f9f73a04c2f3071678",
+          "upstreamBytes": 4463,
+          "systemChars": 2653,
+          "requested": "deepseek-v4-1-flash-uncensored",
+          "clientBytes": 3253
+        },
+        {
+          "model": "uncensored",
+          "side": "local",
+          "task": "fast-json-stable-stringify",
+          "route": "agent",
+          "promptHash": "bf90e1a6d19cc4d4ba3e68b6f2a993ba96add655dfb8edcecd4791f17a769660",
+          "upstreamBytes": 4531,
+          "systemChars": 2653,
+          "requested": "deepseek-v4-1-flash-uncensored",
+          "clientBytes": 3321
+        },
+        {
+          "model": "uncensored",
+          "side": "local",
+          "task": "bytes",
+          "route": "agent",
+          "promptHash": "de84a0a29ee6b8be97d3a7f54f0e48643775529664d79a6777a6db21f4ac1b00",
+          "upstreamBytes": 4487,
+          "systemChars": 2653,
+          "requested": "deepseek-v4-1-flash-uncensored",
+          "clientBytes": 3277
+        }
+      ],
+      "finishedAt": "2026-12-17T16:01:21.473000+00:00",
+      "workers": "one QuickJS runtime per JavaScript check",
+      "errors": {
+        "1214": {
+          "can": {
+            "text_not_found": 5,
+            "schema": 1
+          },
+          "local": {
+            "text_not_found": 8
+          }
+        },
+        "uncensored": {
+          "can": {
+            "text_not_found": 2
+          },
+          "local": {
+            "text_not_found": 1
+          }
+        }
+      },
+      "slowest": [
+        {
+          "key": "uncensored-2-ms-local",
+          "elapsed": 56683,
+          "first": 1024,
+          "outcome": "turn_limit",
+          "turns": 14,
+          "tools": 17,
+          "loops": 0
+        },
+        {
+          "key": "uncensored-1-ms-local",
+          "elapsed": 36388,
+          "first": 1282,
+          "outcome": "turn_limit",
+          "turns": 14,
+          "tools": 19,
+          "loops": 2
+        },
+        {
+          "key": "uncensored-1-bytes-local",
+          "elapsed": 36248,
+          "first": 12076,
+          "outcome": "stop",
+          "turns": 4,
+          "tools": 4,
+          "loops": 1
+        },
+        {
+          "key": "1214-1-bytes-can",
+          "elapsed": 28251,
+          "first": 648,
+          "outcome": "turn_limit",
+          "turns": 14,
+          "tools": 14,
+          "loops": 0
+        }
+      ],
+      "incidents": [
+        {
+          "key": "1214-1-ms-local",
+          "outcome": "turn_limit",
+          "failed": [
+            "overall minus",
+            "strict grammar",
+            "no partial matches"
+          ],
+          "toolErrors": [],
+          "retries": 0,
+          "loops": 0
+        },
+        {
+          "key": "1214-1-fast-json-stable-stringify-can",
+          "outcome": "stop",
+          "failed": [
+            "introduced array cycle"
+          ],
+          "toolErrors": [],
+          "retries": 0,
+          "loops": 0
+        },
+        {
+          "key": "1214-1-fast-json-stable-stringify-local",
+          "outcome": "stop",
+          "failed": [
+            "introduced array cycle"
+          ],
+          "toolErrors": [],
+          "retries": 0,
+          "loops": 0
+        },
+        {
+          "key": "1214-1-bytes-local",
+          "outcome": "turn_limit",
+          "failed": [
+            "legacy format",
+            "auto thresholds",
+            "explicit units",
+            "format options"
+          ],
+          "toolErrors": [
+            "text_not_found",
+            "text_not_found",
+            "text_not_found",
+            "text_not_found"
+          ],
+          "retries": 0,
+          "loops": 0
+        },
+        {
+          "key": "1214-1-bytes-can",
+          "outcome": "turn_limit",
+          "failed": [
+            "legacy format",
+            "auto thresholds"
+          ],
+          "toolErrors": [
+            "text_not_found",
+            "text_not_found",
+            "text_not_found",
+            "text_not_found"
+          ],
+          "retries": 0,
+          "loops": 0
+        },
+        {
+          "key": "uncensored-1-p-limit-can",
+          "outcome": "stop",
+          "failed": [
+            "shrink without cancelling"
+          ],
+          "toolErrors": [],
+          "retries": 0,
+          "loops": 0
+        },
+        {
+          "key": "uncensored-1-bytes-can",
+          "outcome": "stop",
+          "failed": [
+            "legacy format",
+            "unknown fallback and strict boolean"
+          ],
+          "toolErrors": [],
+          "retries": 0,
+          "loops": 0
+        },
+        {
+          "key": "uncensored-1-bytes-local",
+          "outcome": "stop",
+          "failed": [
+            "explicit units",
+            "unknown fallback and strict boolean",
+            "format options"
+          ],
+          "toolErrors": [],
+          "retries": 1,
+          "loops": 1
+        },
+        {
+          "key": "uncensored-1-ms-can",
+          "outcome": "stop",
+          "failed": [],
+          "toolErrors": [],
+          "retries": 1,
+          "loops": 1
+        },
+        {
+          "key": "uncensored-1-ms-local",
+          "outcome": "turn_limit",
+          "failed": [
+            "all units",
+            "overall minus",
+            "fraction and mixed case"
+          ],
+          "toolErrors": [],
+          "retries": 3,
+          "loops": 2
+        },
+        {
+          "key": "uncensored-2-bytes-local",
+          "outcome": "stop",
+          "failed": [
+            "legacy format",
+            "unknown fallback and strict boolean"
+          ],
+          "toolErrors": [],
+          "retries": 0,
+          "loops": 0
+        },
+        {
+          "key": "uncensored-2-bytes-can",
+          "outcome": "stop",
+          "failed": [
+            "legacy format",
+            "explicit legacy override",
+            "unknown fallback and strict boolean"
+          ],
+          "toolErrors": [],
+          "retries": 1,
+          "loops": 1
+        },
+        {
+          "key": "uncensored-2-p-limit-local",
+          "outcome": "stop",
+          "failed": [
+            "shrink without cancelling"
+          ],
+          "toolErrors": [],
+          "retries": 0,
+          "loops": 0
+        },
+        {
+          "key": "uncensored-2-ms-local",
+          "outcome": "turn_limit",
+          "failed": [
+            "all units",
+            "overall minus",
+            "fraction and mixed case",
+            "length boundary"
+          ],
+          "toolErrors": [
+            "text_not_found"
+          ],
+          "retries": 0,
+          "loops": 0
+        },
+        {
+          "key": "uncensored-2-ms-can",
+          "outcome": "stop",
+          "failed": [
+            "all units",
+            "fraction and mixed case",
+            "length boundary"
+          ],
+          "toolErrors": [],
+          "retries": 1,
+          "loops": 1
+        },
+        {
+          "key": "uncensored-2-yocto-queue-can",
+          "outcome": "stop",
+          "failed": [],
+          "toolErrors": [
+            "text_not_found",
+            "text_not_found"
+          ],
+          "retries": 0,
+          "loops": 0
+        },
+        {
+          "key": "uncensored-2-yocto-queue-local",
+          "outcome": "stop",
+          "failed": [],
+          "toolErrors": [],
+          "retries": 1,
+          "loops": 1
+        },
+        {
+          "key": "uncensored-2-balanced-match-can",
+          "outcome": "stop",
+          "failed": [
+            "identical"
+          ],
+          "toolErrors": [],
+          "retries": 0,
+          "loops": 0
+        },
+        {
+          "key": "1214-2-yocto-queue-can",
+          "outcome": "stop",
+          "failed": [],
+          "toolErrors": [
+            "schema"
+          ],
+          "retries": 0,
+          "loops": 0
+        },
+        {
+          "key": "1214-2-bytes-can",
+          "outcome": "stop",
+          "failed": [
+            "legacy format"
+          ],
+          "toolErrors": [
+            "text_not_found"
+          ],
+          "retries": 0,
+          "loops": 0
+        },
+        {
+          "key": "1214-2-bytes-local",
+          "outcome": "turn_limit",
+          "failed": [
+            "legacy format",
+            "auto thresholds",
+            "explicit units",
+            "explicit legacy override",
+            "unknown fallback and strict boolean"
+          ],
+          "toolErrors": [
+            "text_not_found",
+            "text_not_found",
+            "text_not_found",
+            "text_not_found"
+          ],
+          "retries": 1,
+          "loops": 0
+        },
+        {
+          "key": "1214-2-ms-can",
+          "outcome": "stop",
+          "failed": [
+            "strict grammar"
+          ],
+          "toolErrors": [],
+          "retries": 0,
+          "loops": 0
+        },
+        {
+          "key": "1214-2-ms-local",
+          "outcome": "stop",
+          "failed": [],
+          "toolErrors": [],
+          "retries": 1,
+          "loops": 0
+        },
+        {
+          "key": "1214-2-fast-json-stable-stringify-can",
+          "outcome": "turn_limit",
+          "failed": [
+            "original holder and index",
+            "suppression"
+          ],
+          "toolErrors": [],
+          "retries": 0,
+          "loops": 0
+        }
+      ],
+      "interruptedSetup": null
+    },
+    {
+      "protocol": "a9659d10db9b3d5c5505b1623b6a4ea2846e725c9c095db27217cba067bc11be",
+      "attempts": 48,
+      "start": "2026-12-17T16:20:41.936Z",
+      "last_start": "2026-12-17T16:34:13.291Z",
+      "cells": {
+        "1214": {
+          "can": {
+            "n": 12,
+            "success": 9,
+            "all_hidden": 9,
+            "hidden": 141,
+            "feature": 93,
+            "regression": 48,
+            "visible": 24,
+            "turns": 61,
+            "calls": 65,
+            "call_errors": 0,
+            "duplicates": 0,
+            "edits": 28,
+            "tests": 13,
+            "failed_tests": 1,
+            "tool_ms": 2406,
+            "http_errors": 0,
+            "stream_errors": 0,
+            "label_changes": 0,
+            "judges": 12,
+            "judge_errors": 0,
+            "retry_notices": 0,
+            "loops": 0,
+            "route_fallbacks": 0,
+            "model_warnings": 0,
+            "request_bytes": 1291898,
+            "response_bytes": 104498,
+            "response_chars": 49347,
+            "elapsed_ms": 132115,
+            "model_turn_ms": 129699,
+            "stops": 12,
+            "outcomes": {
+              "stop": 12
+            },
+            "hidden_rate": 0.9791666666666666,
+            "success_rate": 0.75,
+            "tool_error_rate": 0.0,
+            "call_types": {
+              "read_file": 20,
+              "replace_text": 24,
+              "run_tests": 13,
+              "list_files": 4,
+              "write_file": 4
+            },
+            "first": {
+              "median": 702.5,
+              "p95": 1986,
+              "mean": 897.0833333333334,
+              "n": 12
+            },
+            "first_edit": {
+              "median": 3890.5,
+              "p95": 9935,
+              "mean": 4778.333333333333,
+              "n": 12
+            },
+            "first_final": {
+              "median": 9435.5,
+              "p95": 21764,
+              "mean": 11009.25,
+              "n": 12
+            },
+            "wall": {
+              "median": 9435.5,
+              "p95": 21764,
+              "mean": 11009.583333333334,
+              "n": 12
+            },
+            "success_wall": {
+              "median": 8793,
+              "p95": 21764,
+              "mean": 11437.888888888889,
+              "n": 9
+            },
+            "turn": {
+              "median": 1972,
+              "p95": 4869,
+              "mean": 2126.2131147540986,
+              "n": 61
+            },
+            "turn_first": {
+              "median": 1972,
+              "p95": 4868,
+              "mean": 2126.1311475409834,
+              "n": 61
+            },
+            "after_tool": {
+              "median": 2124,
+              "p95": 5284,
+              "mean": 2427.122448979592,
+              "n": 49
+            },
+            "turns_per_trial": {
+              "median": 4.0,
+              "p95": 10,
+              "mean": 5.083333333333333,
+              "n": 12
+            },
+            "calls_per_trial": {
+              "median": 6.0,
+              "p95": 10,
+              "mean": 5.416666666666667,
+              "n": 12
+            },
+            "success_per_hour": 245.2408886197631,
+            "actual_tool_calls": 65,
+            "failure_by_task": {
+              "word-wrap": 2,
+              "lodash.memoize": 1
+            }
+          },
+          "local": {
+            "n": 12,
+            "success": 7,
+            "all_hidden": 7,
+            "hidden": 139,
+            "feature": 91,
+            "regression": 48,
+            "visible": 24,
+            "turns": 60,
+            "calls": 62,
+            "call_errors": 0,
+            "duplicates": 0,
+            "edits": 28,
+            "tests": 12,
+            "failed_tests": 0,
+            "tool_ms": 1995,
+            "http_errors": 0,
+            "stream_errors": 0,
+            "label_changes": 0,
+            "judges": 12,
+            "judge_errors": 0,
+            "retry_notices": 0,
+            "loops": 0,
+            "route_fallbacks": 0,
+            "model_warnings": 0,
+            "request_bytes": 1337723,
+            "response_bytes": 114616,
+            "response_chars": 59620,
+            "elapsed_ms": 139672,
+            "model_turn_ms": 137672,
+            "stops": 12,
+            "outcomes": {
+              "stop": 12
+            },
+            "hidden_rate": 0.9652777777777778,
+            "success_rate": 0.5833333333333334,
+            "tool_error_rate": 0.0,
+            "call_types": {
+              "list_files": 2,
+              "read_file": 20,
+              "replace_text": 22,
+              "run_tests": 12,
+              "write_file": 6
+            },
+            "first": {
+              "median": 764.0,
+              "p95": 1494,
+              "mean": 889.0833333333334,
+              "n": 12
+            },
+            "first_edit": {
+              "median": 4346.0,
+              "p95": 12490,
+              "mean": 5244.416666666667,
+              "n": 12
+            },
+            "first_final": {
+              "median": 10326.5,
+              "p95": 23711,
+              "mean": 11639.166666666666,
+              "n": 12
+            },
+            "wall": {
+              "median": 10326.5,
+              "p95": 23711,
+              "mean": 11639.333333333334,
+              "n": 12
+            },
+            "success_wall": {
+              "median": 11599,
+              "p95": 23711,
+              "mean": 11975,
+              "n": 7
+            },
+            "turn": {
+              "median": 1929.0,
+              "p95": 5468,
+              "mean": 2294.5333333333333,
+              "n": 60
+            },
+            "turn_first": {
+              "median": 1929.0,
+              "p95": 5467,
+              "mean": 2294.45,
+              "n": 60
+            },
+            "after_tool": {
+              "median": 2227.0,
+              "p95": 5913,
+              "mean": 2645.7916666666665,
+              "n": 48
+            },
+            "turns_per_trial": {
+              "median": 4.0,
+              "p95": 8,
+              "mean": 5,
+              "n": 12
+            },
+            "calls_per_trial": {
+              "median": 4.5,
+              "p95": 10,
+              "mean": 5.166666666666667,
+              "n": 12
+            },
+            "success_per_hour": 180.42270462225787,
+            "actual_tool_calls": 62,
+            "failure_by_task": {
+              "word-wrap": 2,
+              "lodash.memoize": 2,
+              "leven": 1
+            }
+          }
+        },
+        "uncensored": {
+          "can": {
+            "n": 12,
+            "success": 5,
+            "all_hidden": 5,
+            "hidden": 135,
+            "feature": 87,
+            "regression": 48,
+            "visible": 24,
+            "turns": 57,
+            "calls": 67,
+            "call_errors": 0,
+            "duplicates": 0,
+            "edits": 24,
+            "tests": 14,
+            "failed_tests": 2,
+            "tool_ms": 2286,
+            "http_errors": 0,
+            "stream_errors": 0,
+            "label_changes": 0,
+            "judges": 12,
+            "judge_errors": 0,
+            "retry_notices": 6,
+            "loops": 6,
+            "route_fallbacks": 0,
+            "model_warnings": 0,
+            "request_bytes": 1269671,
+            "response_bytes": 109108,
+            "response_chars": 56306,
+            "elapsed_ms": 184259,
+            "model_turn_ms": 181964,
+            "stops": 12,
+            "outcomes": {
+              "stop": 12
+            },
+            "hidden_rate": 0.9375,
+            "success_rate": 0.4166666666666667,
+            "tool_error_rate": 0.0,
+            "call_types": {
+              "read_file": 21,
+              "replace_text": 17,
+              "run_tests": 14,
+              "write_file": 7,
+              "list_files": 8
+            },
+            "first": {
+              "median": 1470.5,
+              "p95": 3018,
+              "mean": 1820.8333333333333,
+              "n": 12
+            },
+            "first_edit": {
+              "median": 7034.0,
+              "p95": 12690,
+              "mean": 8086.583333333333,
+              "n": 12
+            },
+            "first_final": {
+              "median": 13729.0,
+              "p95": 28933,
+              "mean": 15354.75,
+              "n": 12
+            },
+            "wall": {
+              "median": 13729.5,
+              "p95": 28933,
+              "mean": 15354.916666666666,
+              "n": 12
+            },
+            "success_wall": {
+              "median": 12859,
+              "p95": 28933,
+              "mean": 15991.6,
+              "n": 5
+            },
+            "turn": {
+              "median": 2806,
+              "p95": 9398,
+              "mean": 3192.3508771929824,
+              "n": 57
+            },
+            "turn_first": {
+              "median": 2806,
+              "p95": 9398,
+              "mean": 3192.2982456140353,
+              "n": 57
+            },
+            "after_tool": {
+              "median": 3214,
+              "p95": 9398,
+              "mean": 3558.0222222222224,
+              "n": 45
+            },
+            "turns_per_trial": {
+              "median": 4.0,
+              "p95": 9,
+              "mean": 4.75,
+              "n": 12
+            },
+            "calls_per_trial": {
+              "median": 5.0,
+              "p95": 14,
+              "mean": 5.583333333333333,
+              "n": 12
+            },
+            "success_per_hour": 97.68857966232315,
+            "actual_tool_calls": 67,
+            "failure_by_task": {
+              "word-wrap": 2,
+              "lodash.memoize": 2,
+              "leven": 2,
+              "eventemitter3": 1
+            }
+          },
+          "local": {
+            "n": 12,
+            "success": 5,
+            "all_hidden": 5,
+            "hidden": 136,
+            "feature": 88,
+            "regression": 48,
+            "visible": 24,
+            "turns": 52,
+            "calls": 67,
+            "call_errors": 0,
+            "duplicates": 0,
+            "edits": 22,
+            "tests": 14,
+            "failed_tests": 2,
+            "tool_ms": 2446,
+            "http_errors": 0,
+            "stream_errors": 0,
+            "label_changes": 0,
+            "judges": 12,
+            "judge_errors": 0,
+            "retry_notices": 6,
+            "loops": 6,
+            "route_fallbacks": 0,
+            "model_warnings": 0,
+            "request_bytes": 1114221,
+            "response_bytes": 106187,
+            "response_chars": 56196,
+            "elapsed_ms": 230098,
+            "model_turn_ms": 227642,
+            "stops": 12,
+            "outcomes": {
+              "stop": 12
+            },
+            "hidden_rate": 0.9444444444444444,
+            "success_rate": 0.4166666666666667,
+            "tool_error_rate": 0.0,
+            "call_types": {
+              "list_files": 10,
+              "read_file": 21,
+              "replace_text": 16,
+              "run_tests": 14,
+              "write_file": 6
+            },
+            "first": {
+              "median": 2471.0,
+              "p95": 18316,
+              "mean": 5015,
+              "n": 12
+            },
+            "first_edit": {
+              "median": 12364.0,
+              "p95": 27258,
+              "mean": 13507.333333333334,
+              "n": 12
+            },
+            "first_final": {
+              "median": 19245.5,
+              "p95": 32850,
+              "mean": 19174.833333333332,
+              "n": 12
+            },
+            "wall": {
+              "median": 19245.5,
+              "p95": 32850,
+              "mean": 19174.833333333332,
+              "n": 12
+            },
+            "success_wall": {
+              "median": 19896,
+              "p95": 25473,
+              "mean": 18163.2,
+              "n": 5
+            },
+            "turn": {
+              "median": 3362.5,
+              "p95": 17442,
+              "mean": 4377.7307692307695,
+              "n": 52
+            },
+            "turn_first": {
+              "median": 3362.5,
+              "p95": 17442,
+              "mean": 4377.711538461538,
+              "n": 52
+            },
+            "after_tool": {
+              "median": 3397.0,
+              "p95": 11627,
+              "mean": 4186.525,
+              "n": 40
+            },
+            "turns_per_trial": {
+              "median": 4.0,
+              "p95": 5,
+              "mean": 4.333333333333333,
+              "n": 12
+            },
+            "calls_per_trial": {
+              "median": 5.5,
+              "p95": 11,
+              "mean": 5.583333333333333,
+              "n": 12
+            },
+            "success_per_hour": 78.22753783170648,
+            "actual_tool_calls": 67,
+            "failure_by_task": {
+              "word-wrap": 2,
+              "lodash.memoize": 2,
+              "eventemitter3": 2,
+              "leven": 1
+            }
+          }
+        }
+      },
+      "paired": {
+        "1214": {
+          "n": 12,
+          "common": 7,
+          "can_only": 2,
+          "local_only": 0,
+          "neither": 3,
+          "ttft": {
+            "n": 12,
+            "can": 702.5,
+            "local": 764.0,
+            "can_wins": 9,
+            "local_wins": 2,
+            "ties": 1,
+            "median_delta": 70.5,
+            "median_ratio": 1.10200133031572,
+            "sum_can": 10765,
+            "sum_local": 10669
+          },
+          "duration": {
+            "n": 7,
+            "can": 8793,
+            "local": 11599,
+            "can_wins": 5,
+            "local_wins": 2,
+            "ties": 0,
+            "median_delta": 792,
+            "median_ratio": 1.0894596581510751,
+            "sum_can": 79995,
+            "sum_local": 83825
+          },
+          "all": {
+            "n": 12,
+            "can": 9435.5,
+            "local": 10326.5,
+            "can_wins": 8,
+            "local_wins": 4,
+            "ties": 0,
+            "median_delta": 923.0,
+            "median_ratio": 1.1091159011586162,
+            "sum_can": 132115,
+            "sum_local": 139672
+          },
+          "task_sensitivity": [
+            1.0598431792014822,
+            1.1290322580645162
+          ],
+          "first_side": {
+            "can": {
+              "n": 3,
+              "can": 8793,
+              "local": 11599,
+              "can_wins": 3,
+              "local_wins": 0,
+              "ties": 0,
+              "median_delta": 1947,
+              "median_ratio": 1.1290322580645162,
+              "sum_can": 36695,
+              "sum_local": 42240
+            },
+            "local": {
+              "n": 4,
+              "can": 10564.5,
+              "local": 10288.5,
+              "can_wins": 2,
+              "local_wins": 2,
+              "ties": 0,
+              "median_delta": 108.5,
+              "median_ratio": 1.012443632353252,
+              "sum_can": 43300,
+              "sum_local": 41585
+            }
+          },
+          "by_task": {
+            "eventemitter3": {
+              "can": {
+                "n": 2,
+                "success": 2,
+                "hidden": 24,
+                "first": 698.5,
+                "elapsed": 18690.0,
+                "calls": 18,
+                "errors": 0
+              },
+              "local": {
+                "n": 2,
+                "success": 2,
+                "hidden": 24,
+                "first": 903.0,
+                "elapsed": 17849.5,
+                "calls": 17,
+                "errors": 0
+              }
+            },
+            "leven": {
+              "can": {
+                "n": 2,
+                "success": 2,
+                "hidden": 24,
+                "first": 1358.5,
+                "elapsed": 13776.5,
+                "calls": 12,
+                "errors": 0
+              },
+              "local": {
+                "n": 2,
+                "success": 1,
+                "hidden": 23,
+                "first": 723.5,
+                "elapsed": 18277.5,
+                "calls": 12,
+                "errors": 0
+              }
+            },
+            "semver": {
+              "can": {
+                "n": 2,
+                "success": 2,
+                "hidden": 24,
+                "first": 658.5,
+                "elapsed": 6346.5,
+                "calls": 8,
+                "errors": 0
+              },
+              "local": {
+                "n": 2,
+                "success": 2,
+                "hidden": 24,
+                "first": 843.0,
+                "elapsed": 6725.0,
+                "calls": 7,
+                "errors": 0
+              }
+            },
+            "word-wrap": {
+              "can": {
+                "n": 2,
+                "success": 0,
+                "hidden": 22,
+                "first": 695.0,
+                "elapsed": 7691.0,
+                "calls": 12,
+                "errors": 0
+              },
+              "local": {
+                "n": 2,
+                "success": 0,
+                "hidden": 22,
+                "first": 756.0,
+                "elapsed": 8653.5,
+                "calls": 14,
+                "errors": 0
+              }
+            },
+            "fast-diff": {
+              "can": {
+                "n": 2,
+                "success": 2,
+                "hidden": 24,
+                "first": 668.5,
+                "elapsed": 8565.0,
+                "calls": 6,
+                "errors": 0
+              },
+              "local": {
+                "n": 2,
+                "success": 2,
+                "hidden": 24,
+                "first": 1087.5,
+                "elapsed": 10094.0,
+                "calls": 6,
+                "errors": 0
+              }
+            },
+            "lodash.memoize": {
+              "can": {
+                "n": 2,
+                "success": 1,
+                "hidden": 23,
+                "first": 1303.5,
+                "elapsed": 10988.5,
+                "calls": 9,
+                "errors": 0
+              },
+              "local": {
+                "n": 2,
+                "success": 0,
+                "hidden": 22,
+                "first": 1021.5,
+                "elapsed": 8236.5,
+                "calls": 6,
+                "errors": 0
+              }
+            }
+          }
+        },
+        "uncensored": {
+          "n": 12,
+          "common": 4,
+          "can_only": 1,
+          "local_only": 1,
+          "neither": 6,
+          "ttft": {
+            "n": 12,
+            "can": 1470.5,
+            "local": 2471.0,
+            "can_wins": 8,
+            "local_wins": 4,
+            "ties": 0,
+            "median_delta": 495.0,
+            "median_ratio": 1.2411622768765627,
+            "sum_can": 21850,
+            "sum_local": 60180
+          },
+          "duration": {
+            "n": 4,
+            "can": 12784.0,
+            "local": 17306.5,
+            "can_wins": 3,
+            "local_wins": 1,
+            "ties": 0,
+            "median_delta": 4434.0,
+            "median_ratio": 1.3483013990732817,
+            "sum_can": 51025,
+            "sum_local": 70920
+          },
+          "all": {
+            "n": 12,
+            "can": 13729.5,
+            "local": 19245.5,
+            "can_wins": 8,
+            "local_wins": 4,
+            "ties": 0,
+            "median_delta": 3440.5,
+            "median_ratio": 1.2412938028538134,
+            "sum_can": 184259,
+            "sum_local": 230098
+          },
+          "task_sensitivity": [
+            0.9588609616952197,
+            1.8160302903659844
+          ],
+          "first_side": {
+            "can": {
+              "n": 2,
+              "can": 12565.0,
+              "local": 15909.0,
+              "can_wins": 1,
+              "local_wins": 1,
+              "ties": 0,
+              "median_delta": 3344.0,
+              "median_ratio": 1.261672946837848,
+              "sum_can": 25130,
+              "sum_local": 31818
+            },
+            "local": {
+              "n": 2,
+              "can": 12947.5,
+              "local": 19551.0,
+              "can_wins": 2,
+              "local_wins": 0,
+              "ties": 0,
+              "median_delta": 6603.5,
+              "median_ratio": 1.513218305223356,
+              "sum_can": 25895,
+              "sum_local": 39102
+            }
+          },
+          "by_task": {
+            "eventemitter3": {
+              "can": {
+                "n": 2,
+                "success": 1,
+                "hidden": 23,
+                "first": 1589.5,
+                "elapsed": 21508.5,
+                "calls": 21,
+                "errors": 0
+              },
+              "local": {
+                "n": 2,
+                "success": 0,
+                "hidden": 21,
+                "first": 9826.0,
+                "elapsed": 28910.5,
+                "calls": 19,
+                "errors": 0
+              }
+            },
+            "leven": {
+              "can": {
+                "n": 2,
+                "success": 0,
+                "hidden": 20,
+                "first": 2079.5,
+                "elapsed": 13939.0,
+                "calls": 12,
+                "errors": 0
+              },
+              "local": {
+                "n": 2,
+                "success": 1,
+                "hidden": 23,
+                "first": 2033.0,
+                "elapsed": 19245.5,
+                "calls": 13,
+                "errors": 0
+              }
+            },
+            "semver": {
+              "can": {
+                "n": 2,
+                "success": 2,
+                "hidden": 24,
+                "first": 996.5,
+                "elapsed": 12728.5,
+                "calls": 7,
+                "errors": 0
+              },
+              "local": {
+                "n": 2,
+                "success": 2,
+                "hidden": 24,
+                "first": 3418.5,
+                "elapsed": 12231.5,
+                "calls": 8,
+                "errors": 0
+              }
+            },
+            "word-wrap": {
+              "can": {
+                "n": 2,
+                "success": 0,
+                "hidden": 22,
+                "first": 2013.5,
+                "elapsed": 16935.5,
+                "calls": 11,
+                "errors": 0
+              },
+              "local": {
+                "n": 2,
+                "success": 0,
+                "hidden": 22,
+                "first": 2496.5,
+                "elapsed": 16203.5,
+                "calls": 12,
+                "errors": 0
+              }
+            },
+            "fast-diff": {
+              "can": {
+                "n": 2,
+                "success": 2,
+                "hidden": 24,
+                "first": 2240.5,
+                "elapsed": 12784.0,
+                "calls": 7,
+                "errors": 0
+              },
+              "local": {
+                "n": 2,
+                "success": 2,
+                "hidden": 24,
+                "first": 9815.5,
+                "elapsed": 23228.5,
+                "calls": 8,
+                "errors": 0
+              }
+            },
+            "lodash.memoize": {
+              "can": {
+                "n": 2,
+                "success": 0,
+                "hidden": 22,
+                "first": 2005.5,
+                "elapsed": 14234.0,
+                "calls": 9,
+                "errors": 0
+              },
+              "local": {
+                "n": 2,
+                "success": 0,
+                "hidden": 22,
+                "first": 2500.5,
+                "elapsed": 15229.5,
+                "calls": 7,
+                "errors": 0
+              }
+            }
+          }
+        }
+      },
+      "hashes": {
+        "can": "b402cfb7b2a55e87e4ad2e53b9b0777e1da63daadab97d1ee073e63bb815e037",
+        "can1214": "641d15cb1a4517e4735f9935ed996788291f26cfa2be3834f78300828b433538",
+        "local": "af5d899db4c28fe82de8e1f562fc789599cd24906d7da30678ba7384c62fd562"
+      },
+      "versions": {
+        "eventemitter3": "5.0.1",
+        "leven": "3.1.0",
+        "semver": "5.7.2",
+        "word-wrap": "1.2.5",
+        "fast-diff": "1.3.0",
+        "lodash.memoize": "4.1.2"
+      },
+      "requests": [
+        {
+          "model": "1214",
+          "side": "can",
+          "task": "eventemitter3",
+          "route": "classic",
+          "promptHash": "c6d58ebc83ae17eca191ab0db1ab5047ecd0bc57d0866b4715ce5f501e26aa06",
+          "upstreamBytes": 5481,
+          "systemChars": 3779,
+          "requested": "deepseek-v4-1-flash-1214",
+          "clientBytes": 3220
+        },
+        {
+          "model": "1214",
+          "side": "can",
+          "task": "leven",
+          "route": "classic",
+          "promptHash": "3726ee605d2add4e3fd897032c78b2725bb570405a1a806b5615915b6614e8fd",
+          "upstreamBytes": 5564,
+          "systemChars": 3779,
+          "requested": "deepseek-v4-1-flash-1214",
+          "clientBytes": 3303
+        },
+        {
+          "model": "1214",
+          "side": "can",
+          "task": "semver",
+          "route": "classic",
+          "promptHash": "3f47990e32a8581c684609b91e0f5f57fe9f1ce815f803a21cb31bf65df021b6",
+          "upstreamBytes": 5408,
+          "systemChars": 3779,
+          "requested": "deepseek-v4-1-flash-1214",
+          "clientBytes": 3147
+        },
+        {
+          "model": "1214",
+          "side": "can",
+          "task": "word-wrap",
+          "route": "classic",
+          "promptHash": "5c58d264363b9d0e97a8650eaaa924765da9f6eed778ad73c746bacc93294bb4",
+          "upstreamBytes": 5502,
+          "systemChars": 3779,
+          "requested": "deepseek-v4-1-flash-1214",
+          "clientBytes": 3241
+        },
+        {
+          "model": "1214",
+          "side": "can",
+          "task": "fast-diff",
+          "route": "classic",
+          "promptHash": "cd014a6457a971f687a6caa3644954c12ce561fed15a27b00b3211f9571d7599",
+          "upstreamBytes": 5610,
+          "systemChars": 3779,
+          "requested": "deepseek-v4-1-flash-1214",
+          "clientBytes": 3349
+        },
+        {
+          "model": "1214",
+          "side": "can",
+          "task": "lodash.memoize",
+          "route": "classic",
+          "promptHash": "e047ca1c41148239ca1102413a137c0255576b5c23eb51dae72ba1d9faa880dd",
+          "upstreamBytes": 5791,
+          "systemChars": 3779,
+          "requested": "deepseek-v4-1-flash-1214",
+          "clientBytes": 3530
+        },
+        {
+          "model": "1214",
+          "side": "local",
+          "task": "eventemitter3",
+          "route": "classic",
+          "promptHash": "c6d58ebc83ae17eca191ab0db1ab5047ecd0bc57d0866b4715ce5f501e26aa06",
+          "upstreamBytes": 4327,
+          "systemChars": 2653,
+          "requested": "deepseek-v4-1-flash-1214",
+          "clientBytes": 3220
+        },
+        {
+          "model": "1214",
+          "side": "local",
+          "task": "leven",
+          "route": "classic",
+          "promptHash": "3726ee605d2add4e3fd897032c78b2725bb570405a1a806b5615915b6614e8fd",
+          "upstreamBytes": 4410,
+          "systemChars": 2653,
+          "requested": "deepseek-v4-1-flash-1214",
+          "clientBytes": 3303
+        },
+        {
+          "model": "1214",
+          "side": "local",
+          "task": "semver",
+          "route": "classic",
+          "promptHash": "3f47990e32a8581c684609b91e0f5f57fe9f1ce815f803a21cb31bf65df021b6",
+          "upstreamBytes": 4254,
+          "systemChars": 2653,
+          "requested": "deepseek-v4-1-flash-1214",
+          "clientBytes": 3147
+        },
+        {
+          "model": "1214",
+          "side": "local",
+          "task": "word-wrap",
+          "route": "classic",
+          "promptHash": "5c58d264363b9d0e97a8650eaaa924765da9f6eed778ad73c746bacc93294bb4",
+          "upstreamBytes": 4348,
+          "systemChars": 2653,
+          "requested": "deepseek-v4-1-flash-1214",
+          "clientBytes": 3241
+        },
+        {
+          "model": "1214",
+          "side": "local",
+          "task": "fast-diff",
+          "route": "classic",
+          "promptHash": "cd014a6457a971f687a6caa3644954c12ce561fed15a27b00b3211f9571d7599",
+          "upstreamBytes": 4456,
+          "systemChars": 2653,
+          "requested": "deepseek-v4-1-flash-1214",
+          "clientBytes": 3349
+        },
+        {
+          "model": "1214",
+          "side": "local",
+          "task": "lodash.memoize",
+          "route": "classic",
+          "promptHash": "e047ca1c41148239ca1102413a137c0255576b5c23eb51dae72ba1d9faa880dd",
+          "upstreamBytes": 4637,
+          "systemChars": 2653,
+          "requested": "deepseek-v4-1-flash-1214",
+          "clientBytes": 3530
+        },
+        {
+          "model": "uncensored",
+          "side": "can",
+          "task": "eventemitter3",
+          "route": "agent",
+          "promptHash": "c6d58ebc83ae17eca191ab0db1ab5047ecd0bc57d0866b4715ce5f501e26aa06",
+          "upstreamBytes": 5584,
+          "systemChars": 3779,
+          "requested": "deepseek-v4-1-flash-free",
+          "clientBytes": 3220
+        },
+        {
+          "model": "uncensored",
+          "side": "can",
+          "task": "leven",
+          "route": "agent",
+          "promptHash": "3726ee605d2add4e3fd897032c78b2725bb570405a1a806b5615915b6614e8fd",
+          "upstreamBytes": 5667,
+          "systemChars": 3779,
+          "requested": "deepseek-v4-1-flash-free",
+          "clientBytes": 3303
+        },
+        {
+          "model": "uncensored",
+          "side": "can",
+          "task": "semver",
+          "route": "agent",
+          "promptHash": "3f47990e32a8581c684609b91e0f5f57fe9f1ce815f803a21cb31bf65df021b6",
+          "upstreamBytes": 5511,
+          "systemChars": 3779,
+          "requested": "deepseek-v4-1-flash-free",
+          "clientBytes": 3147
+        },
+        {
+          "model": "uncensored",
+          "side": "can",
+          "task": "word-wrap",
+          "route": "agent",
+          "promptHash": "5c58d264363b9d0e97a8650eaaa924765da9f6eed778ad73c746bacc93294bb4",
+          "upstreamBytes": 5605,
+          "systemChars": 3779,
+          "requested": "deepseek-v4-1-flash-free",
+          "clientBytes": 3241
+        },
+        {
+          "model": "uncensored",
+          "side": "can",
+          "task": "fast-diff",
+          "route": "agent",
+          "promptHash": "cd014a6457a971f687a6caa3644954c12ce561fed15a27b00b3211f9571d7599",
+          "upstreamBytes": 5713,
+          "systemChars": 3779,
+          "requested": "deepseek-v4-1-flash-free",
+          "clientBytes": 3349
+        },
+        {
+          "model": "uncensored",
+          "side": "can",
+          "task": "lodash.memoize",
+          "route": "agent",
+          "promptHash": "e047ca1c41148239ca1102413a137c0255576b5c23eb51dae72ba1d9faa880dd",
+          "upstreamBytes": 5894,
+          "systemChars": 3779,
+          "requested": "deepseek-v4-1-flash-free",
+          "clientBytes": 3530
+        },
+        {
+          "model": "uncensored",
+          "side": "local",
+          "task": "eventemitter3",
+          "route": "agent",
+          "promptHash": "c6d58ebc83ae17eca191ab0db1ab5047ecd0bc57d0866b4715ce5f501e26aa06",
+          "upstreamBytes": 4436,
+          "systemChars": 2653,
+          "requested": "deepseek-v4-1-flash-uncensored",
+          "clientBytes": 3226
+        },
+        {
+          "model": "uncensored",
+          "side": "local",
+          "task": "leven",
+          "route": "agent",
+          "promptHash": "3726ee605d2add4e3fd897032c78b2725bb570405a1a806b5615915b6614e8fd",
+          "upstreamBytes": 4519,
+          "systemChars": 2653,
+          "requested": "deepseek-v4-1-flash-uncensored",
+          "clientBytes": 3309
+        },
+        {
+          "model": "uncensored",
+          "side": "local",
+          "task": "semver",
+          "route": "agent",
+          "promptHash": "3f47990e32a8581c684609b91e0f5f57fe9f1ce815f803a21cb31bf65df021b6",
+          "upstreamBytes": 4363,
+          "systemChars": 2653,
+          "requested": "deepseek-v4-1-flash-uncensored",
+          "clientBytes": 3153
+        },
+        {
+          "model": "uncensored",
+          "side": "local",
+          "task": "word-wrap",
+          "route": "agent",
+          "promptHash": "5c58d264363b9d0e97a8650eaaa924765da9f6eed778ad73c746bacc93294bb4",
+          "upstreamBytes": 4457,
+          "systemChars": 2653,
+          "requested": "deepseek-v4-1-flash-uncensored",
+          "clientBytes": 3247
+        },
+        {
+          "model": "uncensored",
+          "side": "local",
+          "task": "fast-diff",
+          "route": "agent",
+          "promptHash": "cd014a6457a971f687a6caa3644954c12ce561fed15a27b00b3211f9571d7599",
+          "upstreamBytes": 4565,
+          "systemChars": 2653,
+          "requested": "deepseek-v4-1-flash-uncensored",
+          "clientBytes": 3355
+        },
+        {
+          "model": "uncensored",
+          "side": "local",
+          "task": "lodash.memoize",
+          "route": "agent",
+          "promptHash": "e047ca1c41148239ca1102413a137c0255576b5c23eb51dae72ba1d9faa880dd",
+          "upstreamBytes": 4746,
+          "systemChars": 2653,
+          "requested": "deepseek-v4-1-flash-uncensored",
+          "clientBytes": 3536
+        }
+      ],
+      "finishedAt": "2026-12-17T16:34:21.628000+00:00",
+      "workers": "one process per JavaScript check",
+      "errors": {
+        "1214": {
+          "can": {},
+          "local": {}
+        },
+        "uncensored": {
+          "can": {},
+          "local": {}
+        }
+      },
+      "slowest": [
+        {
+          "key": "uncensored-2-eventemitter3-local",
+          "elapsed": 32850,
+          "first": 18316,
+          "outcome": "stop",
+          "turns": 5,
+          "tools": 8,
+          "loops": 1
+        },
+        {
+          "key": "uncensored-1-eventemitter3-can",
+          "elapsed": 28933,
+          "first": 1443,
+          "outcome": "stop",
+          "turns": 9,
+          "tools": 14,
+          "loops": 1
+        },
+        {
+          "key": "uncensored-1-fast-diff-local",
+          "elapsed": 25473,
+          "first": 17442,
+          "outcome": "stop",
+          "turns": 4,
+          "tools": 5,
+          "loops": 0
+        },
+        {
+          "key": "uncensored-1-eventemitter3-local",
+          "elapsed": 24971,
+          "first": 1336,
+          "outcome": "stop",
+          "turns": 4,
+          "tools": 11,
+          "loops": 0
+        }
+      ],
+      "incidents": [
+        {
+          "key": "1214-1-word-wrap-local",
+          "outcome": "stop",
+          "failed": [
+            "bounds"
+          ],
+          "toolErrors": [],
+          "retries": 0,
+          "loops": 0
+        },
+        {
+          "key": "1214-1-word-wrap-can",
+          "outcome": "stop",
+          "failed": [
+            "bounds"
+          ],
+          "toolErrors": [],
+          "retries": 0,
+          "loops": 0
+        },
+        {
+          "key": "1214-1-lodash.memoize-local",
+          "outcome": "stop",
+          "failed": [
+            "factory validation"
+          ],
+          "toolErrors": [],
+          "retries": 0,
+          "loops": 0
+        },
+        {
+          "key": "1214-1-lodash.memoize-can",
+          "outcome": "stop",
+          "failed": [
+            "factory validation"
+          ],
+          "toolErrors": [],
+          "retries": 0,
+          "loops": 0
+        },
+        {
+          "key": "uncensored-1-semver-local",
+          "outcome": "stop",
+          "failed": [],
+          "toolErrors": [],
+          "retries": 1,
+          "loops": 1
+        },
+        {
+          "key": "uncensored-1-semver-can",
+          "outcome": "stop",
+          "failed": [],
+          "toolErrors": [],
+          "retries": 1,
+          "loops": 1
+        },
+        {
+          "key": "uncensored-1-word-wrap-can",
+          "outcome": "stop",
+          "failed": [
+            "bounds"
+          ],
+          "toolErrors": [],
+          "retries": 1,
+          "loops": 1
+        },
+        {
+          "key": "uncensored-1-word-wrap-local",
+          "outcome": "stop",
+          "failed": [
+            "bounds"
+          ],
+          "toolErrors": [],
+          "retries": 0,
+          "loops": 0
+        },
+        {
+          "key": "uncensored-1-lodash.memoize-can",
+          "outcome": "stop",
+          "failed": [
+            "factory validation"
+          ],
+          "toolErrors": [],
+          "retries": 0,
+          "loops": 0
+        },
+        {
+          "key": "uncensored-1-lodash.memoize-local",
+          "outcome": "stop",
+          "failed": [
+            "factory validation"
+          ],
+          "toolErrors": [],
+          "retries": 0,
+          "loops": 0
+        },
+        {
+          "key": "uncensored-1-eventemitter3-local",
+          "outcome": "stop",
+          "failed": [
+            "reverse prepending",
+            "mutation during emit"
+          ],
+          "toolErrors": [],
+          "retries": 0,
+          "loops": 0
+        },
+        {
+          "key": "uncensored-1-eventemitter3-can",
+          "outcome": "stop",
+          "failed": [],
+          "toolErrors": [],
+          "retries": 1,
+          "loops": 1
+        },
+        {
+          "key": "uncensored-1-leven-can",
+          "outcome": "stop",
+          "failed": [
+            "cap",
+            "combined",
+            "interleaved"
+          ],
+          "toolErrors": [],
+          "retries": 1,
+          "loops": 1
+        },
+        {
+          "key": "uncensored-2-lodash.memoize-local",
+          "outcome": "stop",
+          "failed": [
+            "factory validation"
+          ],
+          "toolErrors": [],
+          "retries": 0,
+          "loops": 0
+        },
+        {
+          "key": "uncensored-2-lodash.memoize-can",
+          "outcome": "stop",
+          "failed": [
+            "factory validation"
+          ],
+          "toolErrors": [],
+          "retries": 0,
+          "loops": 0
+        },
+        {
+          "key": "uncensored-2-semver-can",
+          "outcome": "stop",
+          "failed": [],
+          "toolErrors": [],
+          "retries": 1,
+          "loops": 1
+        },
+        {
+          "key": "uncensored-2-leven-local",
+          "outcome": "stop",
+          "failed": [
+            "early validation"
+          ],
+          "toolErrors": [],
+          "retries": 1,
+          "loops": 1
+        },
+        {
+          "key": "uncensored-2-leven-can",
+          "outcome": "stop",
+          "failed": [
+            "early validation"
+          ],
+          "toolErrors": [],
+          "retries": 0,
+          "loops": 0
+        },
+        {
+          "key": "uncensored-2-eventemitter3-can",
+          "outcome": "stop",
+          "failed": [
+            "mutation during emit"
+          ],
+          "toolErrors": [],
+          "retries": 0,
+          "loops": 0
+        },
+        {
+          "key": "uncensored-2-eventemitter3-local",
+          "outcome": "stop",
+          "failed": [
+            "mutation during emit"
+          ],
+          "toolErrors": [],
+          "retries": 1,
+          "loops": 1
+        },
+        {
+          "key": "uncensored-2-word-wrap-local",
+          "outcome": "stop",
+          "failed": [
+            "bounds"
+          ],
+          "toolErrors": [],
+          "retries": 2,
+          "loops": 2
+        },
+        {
+          "key": "uncensored-2-word-wrap-can",
+          "outcome": "stop",
+          "failed": [
+            "bounds"
+          ],
+          "toolErrors": [],
+          "retries": 0,
+          "loops": 0
+        },
+        {
+          "key": "uncensored-2-fast-diff-can",
+          "outcome": "stop",
+          "failed": [],
+          "toolErrors": [],
+          "retries": 1,
+          "loops": 1
+        },
+        {
+          "key": "uncensored-2-fast-diff-local",
+          "outcome": "stop",
+          "failed": [],
+          "toolErrors": [],
+          "retries": 1,
+          "loops": 1
+        },
+        {
+          "key": "1214-2-word-wrap-can",
+          "outcome": "stop",
+          "failed": [
+            "bounds"
+          ],
+          "toolErrors": [],
+          "retries": 0,
+          "loops": 0
+        },
+        {
+          "key": "1214-2-word-wrap-local",
+          "outcome": "stop",
+          "failed": [
+            "bounds"
+          ],
+          "toolErrors": [],
+          "retries": 0,
+          "loops": 0
+        },
+        {
+          "key": "1214-2-lodash.memoize-local",
+          "outcome": "stop",
+          "failed": [
+            "factory validation"
+          ],
+          "toolErrors": [],
+          "retries": 0,
+          "loops": 0
+        },
+        {
+          "key": "1214-2-leven-local",
+          "outcome": "stop",
+          "failed": [
+            "cap"
+          ],
+          "toolErrors": [],
+          "retries": 0,
+          "loops": 0
+        }
+      ],
+      "interruptedSetup": {
+        "attempt": {
+          "key": "1214-1-eventemitter3-can",
+          "name": "eventemitter3",
+          "side": "can",
+          "position": 1,
+          "model": "deepseek-v4-1-flash-1214",
+          "round": 1,
+          "label": "1214",
+          "block": 1,
+          "number": 1,
+          "at": "2026-12-17T16:18:29.420Z",
+          "digest": "ac744fc5a151221b890cd6470936d5d7ce4569dade5d57cbd12dd286b175b8ce"
+        },
+        "scored": 0,
+        "recordedBeforeCrash": {
+          "assistantTurns": 5,
+          "tools": 7
+        },
+        "issue": "QuickJS assertion in JS_FreeRuntime before a final measurement. No graded solution recorded. First attempt retained here as an evaluator failure.",
+        "remedy": "Re-initialize the full matched schedule under one isolated OS process per JavaScript test. Same tasks, budget, order and scoring.",
+        "originalProtocolDigest": "ac744fc5a151221b890cd6470936d5d7ce4569dade5d57cbd12dd286b175b8ce"
+      }
+    }
+  ]
+}
