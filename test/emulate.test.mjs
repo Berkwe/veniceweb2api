@@ -348,6 +348,110 @@ test('cleanLeakedEnvelope leaves normal prose alone', () => {
   assert.equal(cleanLeakedEnvelope('just prose'), 'just prose')
 })
 
+test('repairing outer commas keeps punctuation and escapes in exact file edits', () => {
+  const args = {
+    path: 'src/é.js',
+    old_text: 'const data = [1, ]\nconst cfg = {name: "first", }',
+    new_text: 'const str = "\\",] ,}"\nconst path = "C:\\\\work\\\\"\nconst list = [1,2,]\n',
+    nested: { ',]': [' ,] ', ',}', 'x,  ]', '\\",}', 'end\\'] },
+  }
+  const raw = '{"tool_calls":[{"name":"replace_text","arguments":' + JSON.stringify(args) + ', }, \n],}'
+  const parsed = parseToolReply(raw)
+  assert.equal(parsed.tool_calls.length, 1)
+  assert.deepEqual(JSON.parse(parsed.tool_calls[0].function.arguments), args)
+})
+
+test('literal newlines and trailing commas in an envelope do not change strings in the answer', () => {
+  const content = 'result: [a, b,]\n {abc, }'
+  const parsed = parseToolReply('{"content":"' + content + '", "tool_calls": [ ], \n}')
+  assert.equal(parsed.content, content)
+  assert.equal(parsed.tool_calls, null)
+})
+
+test('a trailing comma in an outer array also preserves a repaired raw argument string', () => {
+  const raw = '{"tool_calls":[{"name":"write","arguments":\nraw text [a,] {b,}, "id":"one"},]}'
+  const parsed = parseToolReply(raw)
+  assert.equal(parsed.tool_calls.length, 1)
+  assert.deepEqual(JSON.parse(parsed.tool_calls[0].function.arguments), { content: 'raw text [a,] {b,}' })
+})
+
+test('ordinary records with name fields are not tool calls or malformed envelopes', () => {
+  for (const raw of [
+    '{"name":"read"}',
+    'Result: {"name":"Alice","age":20}',
+    '[{"name":"read","path":"not a call"},{"name":"write","author":"A"}]',
+    '{"package":{"name":"run_tests","arguments":{}},"version":1}',
+    '{"name":"read","nested":{"arguments":{}}}',
+    '{"function":{"name":"read"}}',
+    '{"name":"read","field":"tool_calls"}',
+    'const cfg = {"name":"read","scripts":{}};',
+  ]) {
+    const parsed = parseToolReply(raw)
+    assert.equal(parsed.tool_calls, null, raw)
+    assert.equal(parsed.sawEnvelope, false, raw)
+    assert.equal(parsed.brokenEnvelope, false, raw)
+    assert.equal(parsed.content, raw)
+  }
+})
+
+test('a data record before a genuine call stays prose and cannot add another action', () => {
+  const record = '{"name":"read","path":"example"}'
+  const parsed = parseToolReply(record + '\n{"tool_calls":[{"name":"read","arguments":{"path":"file"}}]}')
+  assert.equal(parsed.content, record)
+  assert.equal(parsed.tool_calls.length, 1)
+  assert.deepEqual(JSON.parse(parsed.tool_calls[0].function.arguments), { path: 'file' })
+})
+
+test('unambiguous bare calls retain arguments without reinterpreting nested names', () => {
+  const args = { path: 'a', meta: { name: 'write', arguments: {} } }
+  const call = { name: 'read', arguments: args }
+  const schemas = new Map([['read', {
+    type: 'object', additionalProperties: false, required: ['path'],
+    properties: { path: { type: 'string' }, meta: { type: 'object' } },
+  }]])
+  for (const value of [
+    call,
+    { arguments: args, name: 'read' },
+    { id: 'one', type: 'function', function: { name: 'read', arguments: JSON.stringify(args) } },
+    { function_call: call }, { tool_call: call }, { tool_calls: call },
+    { tool_calls: { type: 'function', function: call } },
+    { status: 'continue', ...call }, { status: 'continue', name: 'read', ...args },
+  ]) {
+    const parsed = parseToolReply(JSON.stringify(value))
+    inspectCalls(parsed, schemas)
+    assert.deepEqual(parsed.problems, [])
+    assert.equal(parsed.content, '')
+    assert.equal(parsed.tool_calls.length, 1)
+    assert.equal(parsed.tool_calls[0].function.name, 'read')
+    assert.deepEqual(JSON.parse(parsed.tool_calls[0].function.arguments), args)
+  }
+})
+
+test('zero-argument functions require an explicit call shape and still respect the schema', () => {
+  const schemas = new Map([
+    ['run_tests', { type: 'object', properties: {}, additionalProperties: false }],
+    ['read', { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] }],
+  ])
+  for (const raw of ['{"name":"run_tests","arguments":{}}', '{"type":"function","name":"run_tests"}',
+    '{"status":"continue","name":"run_tests"}', '{"tool_calls":[{"name":"run_tests"}]}']) {
+    const parsed = parseToolReply(raw)
+    inspectCalls(parsed, schemas)
+    assert.equal(parsed.tool_calls.length, 1)
+    assert.equal(parsed.tool_calls[0].function.arguments, '{}')
+  }
+  const invalid = parseToolReply('{"name":"read","arguments":{}}')
+  inspectCalls(invalid, schemas)
+  assert.equal(invalid.tool_calls, null)
+  assert.match(invalid.problems[0], /missing required argument "path"/)
+})
+
+test('a singleton tool_calls object does not hide an accompanying explanation', () => {
+  const parsed = parseToolReply('{"content":"Checking","tool_calls":{"name":"read","arguments":{"path":"a"}}}')
+  assert.equal(parsed.content, 'Checking')
+  assert.equal(parsed.tool_calls.length, 1)
+  assert.equal(parsed.tool_calls[0].function.arguments, '{"path":"a"}')
+})
+
 test('tool prompt asks for escaped arguments', () => {
   assert.match(TOOL_PROMPT, /arguments" is always a JSON object/)
 })

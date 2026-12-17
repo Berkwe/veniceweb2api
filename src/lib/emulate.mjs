@@ -1058,6 +1058,28 @@ export function repairArguments(text) {
   return out
 }
 
+// A model may leave trailing commas in both the JSON envelope and the code
+// it contains. Only the envelope punctuation belongs to this parser.
+function withoutTrailingCommas(text) {
+  let quoted = false
+  let start = 0
+  let out = ''
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]
+    if (quoted && c === '\\') i++
+    else if (c === '"') quoted = !quoted
+    else if (!quoted && c === ',') {
+      let next = i + 1
+      while (next < text.length && /\s/.test(text[next])) next++
+      if (text[next] === '}' || text[next] === ']') {
+        out += text.slice(start, i)
+        start = next
+      }
+    }
+  }
+  return start ? out + text.slice(start) : text
+}
+
 /**
  * Parses an envelope slice, repairing the model's JSON slips step by step:
  * literal control characters, trailing commas, and raw argument blobs.
@@ -1067,9 +1089,9 @@ function parseLoose(slice) {
   const steps = [
     (text) => text,
     repairJsonControlChars,
-    (text) => repairJsonControlChars(text).replace(/,\s*([}\]])/g, '$1'),
+    (text) => withoutTrailingCommas(repairJsonControlChars(text)),
     (text) => repairArguments(repairJsonControlChars(text)),
-    (text) => repairArguments(repairJsonControlChars(text)).replace(/,\s*([}\]])/g, '$1'),
+    (text) => withoutTrailingCommas(repairArguments(repairJsonControlChars(text))),
   ]
   for (const step of steps) {
     try {
@@ -1188,6 +1210,19 @@ function unwrapNested(envelope, depth = 0) {
 /** Keys of a call object itself; anything else on it belongs in `arguments`. */
 const CALL_KEYS = new Set(['name', 'id', 'type', 'arguments', 'function'])
 
+// A bare function call can omit the tool_calls array. A "name" in ordinary
+// result JSON, even a name shared with a tool, is not a request to execute it.
+function bareCall(value) {
+  if (!isPlainObject(value) || (value.status && value.status !== 'continue')) return
+  const explicit = value.function_call ?? value.tool_call ?? value.tool_calls
+  const call = explicit?.function ?? explicit ?? value.function ?? value
+  if (typeof call?.name !== 'string') return
+  if (!explicit && !Object.hasOwn(call, 'arguments') && value.type !== 'function' && value.status !== 'continue') return
+  if (call !== value) return call
+  const { status, content, ...entry } = value
+  return entry
+}
+
 /** Builds an OpenAI tool call from a parsed envelope entry. */
 function buildCall(call) {
   if (!isPlainObject(call)) return null
@@ -1260,7 +1295,7 @@ export function extractEnvelopes(text) {
     let slice = end > 0 ? text.slice(start, end) : ''
     let parsed = slice ? parseLoose(slice) : null
 
-    if (!isEnvelope(parsed)) {
+    if (!parsed) {
       // unclosed or misplaced brackets: read it structurally
       try {
         const lenient = readLenient(text, start)
@@ -1286,12 +1321,16 @@ export function extractEnvelopes(text) {
     }
     const looksLikeEnvelope = parsed !== null || region.includes('"tool_calls"')
 
-    if (looksLikeEnvelope && !Array.isArray(parsed?.tool_calls) && !piece) {
-      // Broken JSON: salvage the tool calls and the leaked text next to them.
-      const salvaged = salvageCalls(region)
-      if (salvaged.length) {
-        calls = salvaged
-        piece = cleanLeakedEnvelope(region)
+    if (looksLikeEnvelope && !Array.isArray(parsed?.tool_calls)) {
+      const bare = (!piece || parsed?.tool_calls) && bareCall(parsed)
+      if (bare) calls = [bare]
+      else if (!parsed && /"tool_calls"\s*:/.test(region)) {
+        // Restrict tolerant name scanning to a recognizable tool envelope.
+        const salvaged = salvageCalls(region)
+        if (salvaged.length) {
+          calls = salvaged
+          piece = cleanLeakedEnvelope(region)
+        }
       }
     }
 
@@ -1309,6 +1348,12 @@ export function extractEnvelopes(text) {
         if (leaked && !leaked.startsWith('{')) parts.push(leaked)
         break
       }
+      // Do not reinterpret nested data objects as independent function calls.
+      if (parsed && end > start && !region.includes('"tool_calls"')) {
+        pending += slice
+        index = end
+        continue
+      }
       // Not an envelope: keep the brace as prose and keep scanning after it.
       pending += '{'
       index = start + 1
@@ -1323,7 +1368,7 @@ export function extractEnvelopes(text) {
     pending = ''
     if (piece) parts.push(piece)
 
-    const rawCalls = calls ?? parsed.tool_calls ?? []
+    const rawCalls = calls ?? (Array.isArray(parsed?.tool_calls) ? parsed.tool_calls : [])
     const batch = []
     for (const call of rawCalls) {
       const built = buildCall(call)
