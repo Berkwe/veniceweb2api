@@ -7,6 +7,10 @@
  * `verify(dir, sh)` returns an error message, or null when the task is done.
  */
 
+import { randomUUID } from 'node:crypto'
+import { renameSync, rmSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+
 const CALC = `def add(a, b):
     return a - b
 
@@ -128,12 +132,21 @@ export const TASKS = [
     files: { 'sample.txt': 'the cat and the dog and THE bird\nA cat, a dog.\n' },
     prompt:
       'wc_tool という Python パッケージを作ってください: wc_tool/__init__.py、wc_tool/util.py (単語を数える関数 count_words を置く)、wc_tool/__main__.py。`python3 -m wc_tool --file sample.txt --top 3` で、小文字化して句読点を除いた単語の出現回数上位3件を「単語 回数」の形式で多い順に出力すること。実行して出力を見せてください。確認は不要です。',
-    verify(dir, sh) {
+    verify(dir, sh, seeded) {
+      // Score against the original fixture even if the agent changed its sample.
+      const next = path.join(dir, randomUUID() + '.tmp')
+      try {
+        writeFileSync(next, seeded['sample.txt'], { flag: 'wx' })
+        renameSync(next, path.join(dir, 'sample.txt'))
+      } finally {
+        rmSync(next, { force: true })
+      }
       const run = sh('python3 -m wc_tool --file sample.txt --top 3', dir)
       const lines = run.out.trim().split('\n').map((line) => line.trim())
       if (run.status !== 0) return `module failed: ${run.out.slice(-200)}`
       if (!sh('test -f wc_tool/util.py && grep -q "def count_words" wc_tool/util.py', dir).ok) return 'count_words missing in util.py'
-      return lines[0] === 'the 3' && lines.length === 3 && lines.slice(1).every((line) => /^(and|cat|dog|a) 2$/.test(line))
+      return lines[0] === 'the 3' && lines.length === 3 && new Set(lines).size === 3 &&
+        lines.slice(1).every((line) => /^(and|cat|dog|a) 2$/.test(line))
         ? null
         : `unexpected output: ${JSON.stringify(lines)}`
     },

@@ -2,7 +2,7 @@
 /**
  * Runs the stress tasks through a real OpenCode session and the proxy.
  *
- *   node scripts/stress/run.mjs [--model venice-web/deepseek-v4-1-flash-free]
+ *   node scripts/stress/run.mjs [--model venice-web/deepseek-v4-1-flash-1214]
  *                            [--base-url http://127.0.0.1:3457/v1] [--only id,id] [--parallel 2]
  *
  * With --base-url, OpenCode is pointed at that proxy through a temporary config
@@ -14,25 +14,46 @@ import { spawnSync, spawn } from 'node:child_process'
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { parseArgs } from 'node:util'
 import { TASKS } from './tasks.mjs'
 
-const args = process.argv.slice(2)
-const option = (name, fallback) => {
-  const index = args.indexOf(`--${name}`)
-  return index >= 0 ? args[index + 1] : fallback
+const { values } = parseArgs({
+  options: {
+    model: { type: 'string', default: 'venice-web/deepseek-v4-1-flash-uncensored' },
+    'base-url': { type: 'string' },
+    only: { type: 'string' },
+    parallel: { type: 'string', default: '2' },
+    timeout: { type: 'string', default: String(15 * 60 * 1000) },
+    help: { type: 'boolean', short: 'h' },
+  },
+})
+if (values.help) {
+  console.log('node scripts/stress/run.mjs [--model provider/model] [--base-url URL] [--only id,id] [--parallel N] [--timeout ms]')
+  console.log(TASKS.map(task => task.id).join(', '))
+  process.exit(0)
 }
-const model = option('model', 'venice-web/deepseek-v4-1-flash-uncensored')
-const baseURL = option('base-url')
-const only = option('only')?.split(',')
-const parallel = Number(option('parallel', '2'))
-const timeoutMs = Number(option('timeout', String(15 * 60 * 1000)))
+const { model, 'base-url': baseURL } = values
+const only = values.only?.split(',').map(id => id.trim())
+const parallel = Number(values.parallel)
+const timeoutMs = Number(values.timeout)
+if (!/^[^\s/]+\/\S+$/.test(model)) throw new Error('Use --model provider/model')
+if (baseURL !== undefined && !baseURL.trim()) throw new Error('--base-url requires a URL')
+if (!Number.isSafeInteger(parallel) || parallel < 1 || !Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2_147_483_647) {
+  throw new Error('Use positive integers for --parallel and --timeout (up to 2147483647 ms)')
+}
+if (only?.some(id => !TASKS.some(task => task.id === id))) throw new Error('Unknown task in --only')
 
 const root = mkdtempSync(path.join(tmpdir(), 'venice-web-stress-'))
 const env = { ...process.env }
 if (baseURL) {
   const config = path.join(root, 'opencode.json')
   const provider = model.split('/')[0]
-  writeFileSync(config, JSON.stringify({ provider: { [provider]: { options: { baseURL } } } }))
+  const sync = spawnSync(process.execPath, [fileURLToPath(new URL('../../src/sync.mjs', import.meta.url)),
+    '--config', config, '--base-url', baseURL], {
+    env: { ...env, VENICE_WEB_PROVIDER_ID: provider }, encoding: 'utf8',
+  })
+  if (sync.status !== 0) throw new Error('Temporary provider configuration failed: ' + sync.stderr)
   env.OPENCODE_CONFIG = config
 }
 
@@ -51,7 +72,7 @@ function runTask(task) {
   }
   const started = Date.now()
   return new Promise((resolve) => {
-    const child = spawn('opencode', ['run', '--auto', '--standalone', '-m', model, '--title', `stress-${task.id}`, task.prompt], {
+    const child = spawn('opencode', ['run', '--auto', '-m', model, '--title', `stress-${task.id}`, task.prompt], {
       cwd: dir,
       // OpenCode takes the project directory from PWD, not from the process cwd
       env: { ...env, PWD: dir },
@@ -60,11 +81,14 @@ function runTask(task) {
     let output = ''
     child.stdout.on('data', (data) => (output += data))
     child.stderr.on('data', (data) => (output += data))
-    const timer = setTimeout(() => child.kill('SIGTERM'), timeoutMs)
+    let failed
+    child.on('error', error => { failed = error.message })
+    const timer = setTimeout(() => { failed = 'OpenCode timed out'; child.kill('SIGTERM') }, timeoutMs)
     child.on('close', (code) => {
       clearTimeout(timer)
       const failure = (() => {
         try {
+          if (failed || code !== 0) return failed ?? 'OpenCode exited with ' + code
           return task.verify(dir, sh, task.files)
         } catch (error) {
           return `verify threw: ${error.message}`
@@ -78,7 +102,7 @@ function runTask(task) {
 const queue = TASKS.filter((task) => !only || only.includes(task.id))
 const results = []
 await Promise.all(
-  Array.from({ length: parallel }, async () => {
+  Array.from({ length: Math.min(parallel, queue.length) }, async () => {
     while (queue.length) {
       const result = await runTask(queue.shift())
       results.push(result)
