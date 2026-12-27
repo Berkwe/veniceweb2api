@@ -23,7 +23,7 @@ import {
 } from './config.mjs'
 import { curlFetch, findCurl, isCloudflareBlock } from './curl.mjs'
 import { atomicWritePrivateFile } from './private-file.mjs'
-import { FLASH_41_MODEL_IDS } from './models.mjs'
+import { FLASH_41_MODEL_IDS, MODELS } from './models.mjs'
 
 const INFERENCE_PATH = '/api/inference/chat/agents/ad-hoc'
 /** Venice's own agent, which makes images; `paidImagesMode=block` keeps it on free models (docs/PROTOCOL.md §5b). */
@@ -320,6 +320,34 @@ export function catalogueAvailability(catalogue, id) {
 
 export function freeInCatalogue(catalogue, id) {
   return catalogueAvailability(catalogue, id) === 'free'
+}
+
+/** Refresh the local catalogue with active no-credit models from Venice Chat. */
+export async function refreshFreeModels() {
+  const session = await loadSession()
+  const jwt = await mintToken()
+  const headers = {
+    authorization: `Bearer ${jwt}`,
+    'content-type': 'application/json',
+    'x-venice-middleface-version': middlefaceVersion,
+  }
+  const attestation = await requestAttestation(headers, session)
+  if (attestation) headers['x-venice-client-attestation'] = attestation
+  const response = await veneziaFetch(apiBase + '/api/app/models', { headers }, session)
+  if (!response.ok) return 0
+  const catalogue = await response.json()
+  const models = catalogue?.text?.models
+  if (!Array.isArray(models)) return 0
+  let added = 0
+  for (const source of models) {
+    if (!source?.id || source.active === false || source.usesCredits !== false || MODELS[source.id]) continue
+    const image = source.kind === 'image' || source.type === 'image' || source.category === 'image'
+    MODELS[source.id] = image
+      ? { name: source.name ?? source.id, kind: 'image', promptLimit: 7500, divisor: 8, steps: 8 }
+      : { name: source.name ?? source.id, context: source.contextLength ?? source.context_length ?? 128000, window: 32000, output: 16384, reasoning: !!source.reasoning, vision: !!source.vision }
+    added++
+  }
+  return added
 }
 
 // Plans and model eligibility can change during a session. Share only an

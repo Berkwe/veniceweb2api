@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url'
 import { createServer } from './lib/server.mjs'
 import { host, port, requestTimeoutMs, sessionFile } from './lib/config.mjs'
 import { log, warn } from './lib/log.mjs'
-import { loadSession, mintToken } from './lib/venice.mjs'
+import { loadSession, mintToken, refreshFreeModels } from './lib/venice.mjs'
 import { modelIds } from './lib/models.mjs'
 
 const loginCmd = fileURLToPath(new URL('./login.mjs', import.meta.url))
@@ -73,6 +73,9 @@ http.listen(port, host, async () => {
     return
   }
   log(`account: ${session.email ?? session.uid ?? 'unknown'} (UA: ${session.userAgent.slice(0, 40)}…)`)
+  refreshFreeModels()
+    .then(added => log(`Venice catalogue refreshed - ${added} new free model(s)`))
+    .catch(error => warn('catalogue refresh failed:', error.message))
   mintToken()
     .then(() => log('Clerk session token ready'))
     .catch((error) => {

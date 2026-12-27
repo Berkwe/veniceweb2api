@@ -6,6 +6,7 @@
 export const MODELS = {
   'deepseek-v4-1-flash-1214': { name: 'DeepSeek V4.1 Flash (1214)', context: 1000000, output: 131072, reasoning: true, vision: true },
   'deepseek-v4-1-flash-uncensored': { name: 'DeepSeek V4.1 Flash Uncensored', route: 'agent', context: 524288, window: 240000, classicWindow: 34000, output: 131072, reasoning: true, vision: true },
+  'deepseek-v4-1-flash-1214-unrestricted': { name: 'DeepSeek V4.1 Flash 1214 Unrestricted', route: 'agent', context: 524288, window: 240000, classicWindow: 34000, output: 131072, reasoning: true, vision: true },
   'z-ai-glm-5-3-flash': { name: 'GLM 5.3 Flash', route: 'agent', context: 1048576, window: 400000, output: 131072, reasoning: true, vision: true },
   'qwen-3-8-27b': { name: 'Qwen 3.8 27B', context: 262144, window: 130000, output: 65536, reasoning: true, vision: true },
   'qwen3-6-27b': { name: 'Qwen 3.6 27B', context: 256000, window: 32000, output: 65536, reasoning: true, vision: true },
@@ -42,7 +43,7 @@ export const DEFAULT_MODEL = 'deepseek-v4-1-flash-uncensored'
 
 // Both use normal inference with the signed-in account. The web catalogue's
 // credit flag varied within a single conversation for Flash 1214.
-export const FLASH_41_MODEL_IDS = Object.freeze(['deepseek-v4-1-flash-1214', 'deepseek-v4-1-flash-uncensored'])
+export const FLASH_41_MODEL_IDS = Object.freeze(['deepseek-v4-1-flash-1214', 'deepseek-v4-1-flash-uncensored', 'deepseek-v4-1-flash-1214-unrestricted'])
 
 /** Cheap model for titles/summaries. */
 export const DEFAULT_SMALL_MODEL = 'qwen3-5-35b-a3b'
