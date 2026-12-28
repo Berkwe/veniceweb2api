@@ -201,18 +201,23 @@ export async function* collectStream(upstreamBody, mapping, chunk, { stopServerL
   const onAbort = () => discard(reader, signal.reason)
   signal?.addEventListener('abort', onAbort, { once: true })
   let firstText = true
-  const nativeRunnerSteps = new Set()
   const stream = mapping.classic ? classicReader() : sseReader()
   const state = {
     text: '',
+    textParts: [],
     classic: !!mapping.classic,
     answer: '',
     reasoning: '',
+    reasoningParts: [],
+    envelopeCandidate: '',
     terminal: false,
     chunks: [],
     steps: new Set(),
     nativeTools: new Set(),
     nativeExternalTools: new Set(),
+    nativeExternalSteps: new Set(),
+    envelopeTextSeen: false,
+    nativeOutputIndexes: new Set(),
     serverLoop: false,
     incomplete: false,
     events: {},
@@ -237,6 +242,7 @@ export async function* collectStream(upstreamBody, mapping, chunk, { stopServerL
     }
     if (event.type === 'response.output_item.added' && event.item?.type) {
       itemTypes.set(event.output_index, event.item.type)
+      if (event.item.type === 'veniceai:tool_call_generation') state.nativeOutputIndexes.add(event.output_index)
     }
     if (event.type === 'response.output_item.done' && event.item?.type === 'veniceai:compaction') {
       const original = event.item.original_token_count
@@ -260,22 +266,39 @@ export async function* collectStream(upstreamBody, mapping, chunk, { stopServerL
       }
     }
     if (event.type === 'veniceai:tool_call_generation.in_progress') {
+      // Count the step as soon as its in-progress marker arrives. Some Venice
+      // responses omit response.output_item.done; waiting for that event lets a
+      // native Tool-not-found loop run past every guard.
+      if (event.item_id) state.steps.add(event.item_id)
       for (const tool of event.detected_tools ?? []) {
         if (!tool?.name) continue
         state.nativeTools.add(tool.name)
-        // Repeated external run_code attempts cannot execute inside Venice.
-        // Allow a short self-correction, then retry without native reasoning.
-        if (stopServerLoop && mapping.emulatedTools && !state.text && event.item_id
-          && mapping.request?.modelId?.startsWith('deepseek-') && tool.name === 'run_code'
-          && mapping.toolNames?.has(tool.name)) {
-          nativeRunnerSteps.add(event.item_id)
-          if (nativeRunnerSteps.size >= 3) {
-            state.serverLoop = true
-            state.terminal = true
-            return STOP
+        // In a real emulated request `toolNames` is non-empty. Keep the
+        // synthetic/tool-less collector mode usable for reasoning-only tests;
+        // it has no external tool contract to protect. Actual requests classify
+        // both unrecognized native calls and advertised names as external.
+        const hasExternalContract = (mapping.toolNames?.size ?? 0) > 0
+        const external = hasExternalContract && (tool.type === 'Unrecognized' || mapping.toolNames?.has(tool.name))
+        if (external) {
+          state.nativeExternalTools.add(tool.name)
+          // Native calls cannot execute client tools inside Venice. Give the
+          // model two chances to self-correct, then leave the upstream loop and
+          // retry with the explicit external-tool reminder. This applies to all
+          // tool names/models, not only DeepSeek run_code.
+          if (stopServerLoop && mapping.emulatedTools && !state.envelopeTextSeen) {
+            state.nativeExternalSteps.add(event.item_id ?? `native-${state.nativeExternalSteps.size}`)
+            if (state.nativeExternalSteps.size >= 3) {
+              state.serverLoop = true
+              state.terminal = true
+              return STOP
+            }
           }
         }
-        if (tool.type === 'Unrecognized' || mapping.toolNames?.has(tool.name)) state.nativeExternalTools.add(tool.name)
+      }
+      if (stopServerLoop && mapping.emulatedTools && serverLoopReached(state, mapping.request?.reasoningMode)) {
+        state.serverLoop = true
+        state.terminal = true
+        return STOP
       }
     }
     if (event.item?.type === 'veniceai:tool_call_generation' && event.item.id) {
@@ -294,10 +317,22 @@ export async function* collectStream(upstreamBody, mapping, chunk, { stopServerL
       }
       if (itemTypes.get(event.output_index) === 'reasoning') {
         if (delta && !state.reasoning) mapping.onFirstReasoning?.()
-        state.reasoning += delta
+        state.reasoningParts.push(delta)
         return chunk({ reasoning_content: delta })
       }
-      if (mapping.emulatedTools) state.text += delta
+      // Text attached to Venice's native tool-call item is not our external
+      // JSON envelope. Do not let it defeat the native-loop cutoff.
+      if (mapping.emulatedTools && state.nativeOutputIndexes.has(event.output_index)) return null
+      if (mapping.emulatedTools) {
+        // Do not treat arbitrary native-tool prose as proof that an external
+        // envelope exists. Keep only a tiny prefix for classification; the full
+        // text remains in textParts for the normal parser.
+        if (!state.envelopeTextSeen && state.envelopeCandidate.length < 128) {
+          state.envelopeCandidate += delta.slice(0, 128 - state.envelopeCandidate.length)
+          state.envelopeTextSeen = state.envelopeCandidate.trimStart().startsWith('{')
+        }
+        state.textParts.push(delta)
+      }
       else {
         state.answer += delta
         return chunk({ content: delta })
@@ -305,7 +340,7 @@ export async function* collectStream(upstreamBody, mapping, chunk, { stopServerL
     }
     if (/^response\.(reasoning_text|reasoning_summary_text)\.delta$/.test(event.type)) {
       if (event.delta && !state.reasoning) mapping.onFirstReasoning?.()
-      state.reasoning += event.delta ?? ''
+      state.reasoningParts.push(event.delta ?? '')
       return chunk({ reasoning_content: event.delta ?? '' })
     }
     if (event.type === 'response.completed') {
@@ -340,6 +375,8 @@ export async function* collectStream(upstreamBody, mapping, chunk, { stopServerL
     signal?.removeEventListener('abort', onAbort)
     discard(reader)
   }
+  if (state.textParts.length) state.text = state.textParts.join('')
+  if (state.reasoningParts.length) state.reasoning = state.reasoningParts.join('')
   if (mapping.classic && mapping.caretMarker && state.text) {
     state.text = restoreNumericCarets(state.text, mapping.caretMarker)
   }
@@ -360,8 +397,8 @@ function serverLoopReached(state, reasoningMode) {
   // Thinking can emit several native rounds before its first JSON envelope.
   // Do not cut that turn at step 2; keep a finite ceiling in every mode.
   const thinking = reasoningMode === 'enabled' || reasoningMode === 'adaptive'
-  if (thinking && !state.text && state.nativeTools.size) return state.steps.size > THINKING_NATIVE_STEPS
-  return state.steps.size > SERVER_LOOP_STEPS || (!thinking && state.steps.size > 1 && state.nativeTools.size > 0 && !state.text)
+  if (thinking && !state.envelopeTextSeen && state.nativeTools.size) return state.steps.size > THINKING_NATIVE_STEPS
+  return state.steps.size > SERVER_LOOP_STEPS || (!thinking && state.steps.size > 1 && state.nativeTools.size > 0 && !state.envelopeTextSeen)
 }
 
 /**
@@ -888,7 +925,8 @@ async function handleChat(req, res, recordOutcome, chat, heartbeatMs) {
   const startStream = () => {
     if (!res.headersSent) res.writeHead(200, {
       'content-type': 'text/event-stream; charset=utf-8',
-      'cache-control': 'no-cache',
+      'cache-control': 'no-cache, no-transform',
+      'x-accel-buffering': 'no',
       connection: 'keep-alive',
     })
   }
