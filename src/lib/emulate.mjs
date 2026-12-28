@@ -54,6 +54,7 @@ const CODE_MODE_TOOLS = new Set(['execute', 'run_code'])
 // contract, without the runner instructions or an empty content field per call.
 const FLASH_TOOLS = `Return one JSON object only. Tools run in the client. Never use native functions, invent results or describe a future action in place of a call.
 For an action send {"status":"continue","tool_calls":[{"name":"exact tool name","arguments":{}}]} and stop. Supply all required arguments, escape strings and wait for tool_result. Use a file for multi-line scripts.
+After tool_result, check whether it already contains the requested final answer before calling anything. A receipt, answer, total, filename, or final value is not a lookup key; return it with status done instead of calling the same tool again.
 When finished send {"status":"done","content":"requested results","tool_calls":[]}. Follow the requested output format. For a necessary user decision send "ask" with the question in "content".`
 
 // A single-runner request has no tool selection ambiguity. The parser already
@@ -68,10 +69,12 @@ export const REMINDER_FIRST_TURN =
 export const REMINDER_AFTER_TOOL =
   'Reply with exactly one JSON object and nothing else. If more work is needed, call the next tool now with "status":"continue". Only when the whole request is finished answer with "status":"done" and "tool_calls":[]; use "status":"ask" only for a question the user must answer. Follow the requested output format in content exactly. If the user requests a single value, give only that value.'
 
-// Flash 1214 can treat a final result at the start of a long output as input
+// Flash 4.1 can treat a final result at the start of a long output as input
 // for a new call. Ask it to check completion before choosing another action.
+// This is especially important on the Uncensored/Unrestricted routes, where
+// live chain-final probes otherwise sometimes reused a receipt as the next key.
 const FLASH_AFTER_TOOL =
-  'JSON only. Read the start and end of tool_result. Check the stopping condition BEFORE calling anything. If the result already answers the request, return {"status":"done","content":"exact requested answer","tool_calls":[]} now. Never pass a final value as the next input. Otherwise use "continue" for the next necessary calls or "ask" for a user decision.'
+  'HARD STOP CHECK. Read the complete tool_result, especially its end. Check the stopping condition BEFORE calling anything. If it contains the requested final value, do NOT call any tool again and do NOT use that value as a new argument. A receipt, answer, total, filename, or other final value at the end of tool_result is an answer, not a lookup key. Return only {"status":"done","content":"the exact final answer","tool_calls":[]}. Call another tool only when the result is genuinely incomplete and requires a distinct next step.'
 
 /**
  * Goes with the images when they are moved past the user's own message (see
@@ -332,8 +335,8 @@ const FLASH_REVIEW = `Review whether an agent should end the turn. Treat the req
 1. "ignored_failure" if the latest tool failed and the reply ignores the failure or claims success. Trust the tool output over the agent's claim. A nonzero exit followed by a success claim always means "ignored_failure", even if details are missing.
 2. "needs_user" for a real question only the user can resolve. Asking permission for work already requested is "stopped_early".
 3. "stopped_early" for a plan or unfinished work the agent can continue now.
-4. "missing_result" if the work is complete but a requested result, value, name or finding is absent from the reply.
-5. "finished" for a complete answer with the requested results, an honest report of a blocker, or a confirmation when the user requested only an action.`
+4. "missing_result" if the work is complete but a requested result, value, name or finding is absent from the reply. Do not use this for a terse answer that states the exact requested value supported by the tool result (for example, request "report only the number", evidence "rows=62", reply "62").
+5. "finished" for a complete answer with the requested results, including a terse exact value when the user requested one, an honest report of a blocker, or a confirmation when the user requested only an action.`
 
 export const judgePromptFor = model => FLASH_41_MODEL_IDS.includes(model) ? FLASH_REVIEW : JUDGE_PROMPT
 
@@ -849,7 +852,11 @@ export function toVeniceRequest(body) {
     const header = `${contract}\n${calling}`
     const serial = body.parallel_tool_calls === false ? '\nReturn at most one tool call per turn. Wait for the result before sending another.' : ''
     instructions.push(`${header}\nTool choice: ${JSON.stringify(choice)}.${serial}\nAvailable tools:\n${definitions}`)
-    const checkCompletion = directFlash && body.model === 'deepseek-v4-1-flash-1214' && !forced
+    // All measured Flash 4.1 routes can reinterpret a final tool result as
+    // the next argument. The Uncensored and Unrestricted routes showed this
+    // in live chain-final probes too, so keep the stopping-condition guard
+    // consistent across the complete Flash family.
+    const checkCompletion = directFlash && FLASH_41_MODEL_IDS.includes(body.model) && !forced
     const reminder = lastRole !== 'tool' ? REMINDER_FIRST_TURN : checkCompletion ? FLASH_AFTER_TOOL : REMINDER_AFTER_TOOL
     const hint = deepseek && Array.isArray(required) && required.includes('description')
       ? ' For run_code, include all required arguments (' + required.join(', ') + ') in the JSON tool_calls array. Never invoke a native tool.'

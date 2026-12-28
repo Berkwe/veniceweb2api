@@ -40,17 +40,18 @@ test('both 4.1 Flash variants keep tool constraints and the complete schema in d
   }
 })
 
-test('Flash 1214 checks the stopping condition on real results without overriding forced calls', () => {
+test('Flash 4.1 routes check the stopping condition on real results without overriding forced calls', () => {
   const result = JSON.stringify({ tool_result: { content: 'Complete', tool_call_id: 'lookup-1' } })
-  const messages = [...input.messages, { role: 'tool', content: 'Complete', tool_call_id: 'lookup-1' }]
-  const reminder = extra => toVeniceRequest({ ...input, messages, ...extra })
-    .request.messages.at(-1).content[0].text
-  assert.match(reminder({}), /stopping condition/)
-  assert.match(reminder({ tool_choice: 'auto' }), /"tool_calls":\[\]/)
-  assert.doesNotMatch(reminder({ tool_choice: 'required' }), /stopping condition/)
-  assert.doesNotMatch(reminder({ tool_choice: { type: 'function', function: { name: 'lookup' } } }), /stopping condition/)
-  assert.doesNotMatch(reminder({ model: 'deepseek-v4-1-flash-uncensored' }), /stopping condition/)
-  assert.doesNotMatch(reminder({ messages: [{ role: 'user', content: result }] }), /stopping condition/)
+  for (const model of ['deepseek-v4-1-flash-1214', 'deepseek-v4-1-flash-uncensored', 'deepseek-v4-1-flash-1214-unrestricted']) {
+    const messages = [...input.messages, { role: 'tool', content: 'Complete', tool_call_id: 'lookup-1' }]
+    const reminder = extra => toVeniceRequest({ ...input, model, messages, ...extra })
+      .request.messages.at(-1).content[0].text
+    assert.match(reminder({}), /stopping condition/)
+    assert.match(reminder({ tool_choice: 'auto' }), /"tool_calls":\[\]/)
+    assert.doesNotMatch(reminder({ tool_choice: 'required' }), /stopping condition/)
+    assert.doesNotMatch(reminder({ tool_choice: { type: 'function', function: { name: 'lookup' } } }), /stopping condition/)
+    assert.doesNotMatch(reminder({ messages: [{ role: 'user', content: result }] }), /stopping condition/)
+  }
 })
 
 test('the Harness workspace reminder cannot displace the task in the final review', () => {
