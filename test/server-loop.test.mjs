@@ -61,6 +61,21 @@ test('collectStream cuts a native call early, before Venice can loop on it', asy
   assert.equal(state.text, '')
 })
 
+test('a split envelope key can still defer the cutoff with a real tool contract', async () => {
+  const prefix = '  { "tool_calls" : ['
+  const events = [
+    ...[...prefix].map(delta => ({ type: 'response.output_text.delta', output_index: 0, delta })),
+    ...step(1), ...step(2), ...step(3),
+    ...message(4, '{"name":"bash","arguments":{}}]}'),
+  ]
+  const state = await drain(collectStream(sse(events).body, {
+    ...mapping, toolNames: new Set(['bash']), request: { reasoningMode: 'enabled' },
+  }, chunk, { stopServerLoop: true }))
+  assert.equal(state.serverLoop, false)
+  assert.equal(state.nativeExternalSteps.size, 3)
+  assert.equal(JSON.parse(state.text).tool_calls[0].name, 'bash')
+})
+
 test('collectStream keeps a reply that arrived before the native call', async () => {
   const events = [
     { type: 'response.output_item.added', output_index: 0, item: { type: 'message' } },

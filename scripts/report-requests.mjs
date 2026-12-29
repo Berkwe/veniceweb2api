@@ -53,6 +53,14 @@ const summary = Object.entries(groups).map(([model, rows]) => {
     judgeMs: median(durations(ok, 'judgeMs')),
     judges: count('judges'), judgeFailures: count('judgeFailures'),
     retries: count('retries'), nativeLoops: count('nativeLoops'),
+    nativeExternalAttempts: count('nativeExternalAttempts'), nativeExternalSteps: count('nativeExternalSteps'),
+    nativeContamination: count('nativeContamination'), reasoningOnly: count('reasoningOnly'),
+    reasoningChars: count('reasoningChars'),
+    measured: rows.filter(r => Number.isSafeInteger(r.reasoningChars)).length,
+    reasoningToolNotFound: count('reasoningToolNotFound'), textToolNotFound: count('textToolNotFound'),
+    upstreamToolNotFound: count('upstreamToolNotFound'), nativeTextToolNotFound: count('nativeTextToolNotFound'),
+    requestedMax: rows.filter(r => r.requestedEffort === 'max').length,
+    requestedHigh: rows.filter(r => r.requestedEffort === 'high').length,
     tools: count('toolCalls'), dropped: count('dropped'), repaired: count('repaired'),
     incomplete: count('incomplete'), truncated: count('truncated'),
     savedToolChars: count('savedToolChars'),
@@ -71,6 +79,12 @@ else if (!summary.length) console.log('No request diagnostics yet. start.ps1 ena
 else {
   console.table(summary.map(({ model, requests, http200, medianMs, p95Ms, headersMs, firstVisibleMs, judgeMs }) =>
     ({ model, requests, http200, medianMs, p95Ms, headersMs, firstVisibleMs, judgeMs })))
+  if (summary.some(r => r.measured)) {
+    console.table(summary.map(({ model, measured, requestedMax, requestedHigh, reasoningOnly, nativeExternalSteps,
+      reasoningToolNotFound, textToolNotFound, upstreamToolNotFound, nativeTextToolNotFound }) =>
+      ({ model, measured, requestedMax, requestedHigh, reasoningOnly, nativeExternalSteps,
+        reasoningToolNotFound, textToolNotFound, upstreamToolNotFound, nativeTextToolNotFound })))
+  }
   if (summary.some(r => r.savedToolChars || r.headerTimeouts)) {
     console.table(summary.map(({ model, savedToolChars, headerTimeouts }) => ({ model, savedToolChars, headerTimeouts })))
   }

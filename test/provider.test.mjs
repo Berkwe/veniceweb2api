@@ -9,7 +9,9 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 
 const dir = mkdtempSync(path.join(tmpdir(), 'provider-test-'))
+// Injected transport tests pin the historical per-model route selection.
 delete process.env.VENICE_WEB_CHAT_ROUTE
+process.env.VENICE_WEB_SMART_ROUTE = '0'
 test.after(() => rmSync(dir, { force: true, recursive: true }))
 process.env.VENICE_WEB_CONFIG_DIR = dir
 process.env.VENICE_WEB_DIAGNOSTICS = '1'

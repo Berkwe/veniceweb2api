@@ -35,6 +35,26 @@ const tokenFlights = new WeakMap()
 // Scope both the cached result and any pending preparation to the loaded
 // session. An older response must never populate a new session after reload.
 const attestations = new WeakMap()
+// Request mappings are immutable after the server's NUL scrub. Share the JSON
+// serialization between diagnostics and transport without changing the payload
+// shape sent to Venice. Retry reminders create a new request object and thus a
+// naturally separate cache entry.
+const serializedRequests = new WeakMap()
+const cacheEligibleRequests = new WeakSet()
+export function serializeRequest(body, cache = false) {
+  if (!body || typeof body !== 'object') return JSON.stringify(body)
+  // Only an explicitly marked, server-owned mapping opts into reuse. Direct
+  // callers (including mutable test fixtures) always get a fresh serialization.
+  if (cache) cacheEligibleRequests.add(body)
+  if (cacheEligibleRequests.has(body)) {
+    const cached = serializedRequests.get(body)
+    if (cached !== undefined) return cached
+    const payload = JSON.stringify(body)
+    serializedRequests.set(body, payload)
+    return payload
+  }
+  return JSON.stringify(body)
+}
 
 /** An error preparing access to the service. Only 401 requires sign-in. */
 export class SignInError extends Error {
@@ -392,7 +412,9 @@ export async function upstreamChat(body, route = INFERENCE_PATH, signal, files =
   const session = await loadSession()
   const timeout = signal ? AbortSignal.any([signal, AbortSignal.timeout(requestTimeoutMs)]) : AbortSignal.timeout(requestTimeoutMs)
 
-  let payload = JSON.stringify(body)
+  // A server-owned request may already have a cached serialization from
+  // diagnostics; otherwise keep direct callers safe if they mutate and reuse it.
+  let payload = serializeRequest(body)
   let contentType = 'application/json'
   if (files.length) {
     const form = new FormData()

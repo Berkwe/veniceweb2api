@@ -8,7 +8,7 @@ import { atomicWritePrivateFile } from '../src/lib/private-file.mjs'
 const dir = mkdtempSync(path.join(tmpdir(), 'venice-client-test-'))
 process.env.VENICE_WEB_SESSION = path.join(dir, 'session.json')
 process.env.VENICE_WEB_TRANSPORT = 'fetch'
-const { SignInError, loadSession, mintToken, resetSessionCache, upstreamChat, veneziaFetch } = await import('../src/lib/venice.mjs')
+const { SignInError, loadSession, mintToken, resetSessionCache, serializeRequest, upstreamChat, veneziaFetch } = await import('../src/lib/venice.mjs')
 const file = process.env.VENICE_WEB_SESSION
 const jwt = (sub = 'user-test') => `header.${Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600, sub })).toString('base64url')}.signature`
 const freeCatalogue = id => Response.json({ text: { models: [{ id, active: true, usesCredits: false }] } })
@@ -17,6 +17,19 @@ test.after(() => rmSync(dir, { recursive: true, force: true }))
 test.beforeEach(() => {
   resetSessionCache()
   atomicWritePrivateFile(file, JSON.stringify({ client: 'test-cookie', userAgent: 'test UA', uid: 'user-test', sessionId: 'sid-test', access: jwt(), expires: 0 }))
+})
+
+test('request serialization is fresh for direct mutable callers and opt-in for server-owned mappings', () => {
+  const direct = { modelId: 'm', value: 1 }
+  assert.equal(JSON.parse(serializeRequest(direct)).value, 1)
+  direct.value = 2
+  assert.equal(JSON.parse(serializeRequest(direct)).value, 2)
+
+  const owned = { modelId: 'm', value: 1 }
+  const cached = serializeRequest(owned, true)
+  owned.value = 2
+  assert.equal(serializeRequest(owned), cached)
+  assert.equal(JSON.parse(cached).value, 1)
 })
 
 test('concurrent startup and token mint share one session and persist rotated credentials', async (t) => {

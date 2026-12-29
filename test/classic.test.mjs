@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { toClassicRequest, hasRewrittenCaret, protectNumericCarets, restoreNumericCarets } from '../src/lib/classic.mjs'
 import { toVeniceRequest, withRetryReminder } from '../src/lib/emulate.mjs'
+import { routeForRequest } from '../src/lib/server.mjs'
 import { DEFAULT_MODEL } from '../src/lib/models.mjs'
 
 const flash = 'deepseek-v4-1-flash-1214'
@@ -55,6 +56,15 @@ test('numeric caret protection is local to a single outgoing request and avoids 
   assert.equal(protectNumericCarets(collision), undefined)
   assert.deepEqual(collision, before)
   assert.equal(restoreNumericCarets('＾4 __VW_CARET__2', undefined), '＾4 __VW_CARET__2')
+})
+
+test('smart route uses classic for short Flash turns and agent for long prompts', () => {
+  const tools = [{ type: 'function', function: { name: 'read', parameters: { type: 'object', properties: { path: { type: 'string' } } } } }]
+  const short = toVeniceRequest({ model: DEFAULT_MODEL, messages: [{ role: 'user', content: 'short' }], tools })
+  assert.equal(routeForRequest({ model: DEFAULT_MODEL }, short), 'classic')
+  const long = toVeniceRequest({ model: DEFAULT_MODEL, messages: [{ role: 'user', content: 'x'.repeat(140000) }], tools })
+  assert.equal(routeForRequest({ model: DEFAULT_MODEL }, long), 'agent')
+  assert.equal(routeForRequest({ model: DEFAULT_MODEL }, short, 'agent'), 'agent')
 })
 
 test('route override applies to generated answers and the judge without changing the model ID', () => {

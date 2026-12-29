@@ -613,6 +613,18 @@ test('parseNativeCalls reads complete DeepSeek invoke blocks', () => {
   assert.equal(message.content, 'Listing.')
 })
 
+test('parseNativeCalls unwraps DeepSeek DSML arguments/name wrapper', () => {
+  const text =
+    '<｜DSML｜function_calls>\n<｜DSML｜invoke name="file_read">\n' +
+    '<｜DSML｜parameter name="arguments" string="false">{"path":"src/lib/server.mjs","server":"termux","start_line":1,"max_lines":40}</｜DSML｜parameter>\n' +
+    '<｜DSML｜parameter name="name" string="true">file_read</｜DSML｜parameter>\n' +
+    '</｜DSML｜invoke>\n</｜DSML｜function_calls>'
+  const expected = { path: 'src/lib/server.mjs', server: 'termux', start_line: 1, max_lines: 40 }
+  assert.deepEqual(parseNativeCalls(text), [{ name: 'file_read', arguments: expected }])
+  const message = parseToolReply(text)
+  assert.deepEqual(JSON.parse(message.tool_calls[0].function.arguments), expected)
+})
+
 test('stripToolMarkup keeps prose and drops markup', () => {
   assert.equal(stripToolMarkup('Hallo <tool_response>\n</tool_response> Welt'), 'Hallo \n Welt')
   assert.equal(stripToolMarkup('a < b and c > d'), 'a < b and c > d')

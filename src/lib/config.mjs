@@ -62,6 +62,12 @@ export const transport = process.env.VENICE_WEB_TRANSPORT ?? 'auto'
 // to the judge and disables cross-route fallback.
 const chatRoute = process.env.VENICE_WEB_CHAT_ROUTE
 export const chatRouteOverride = ['agent', 'classic'].includes(chatRoute) ? chatRoute : undefined
+// Short Flash requests can safely use the measured classic route; long prompts
+// stay on agent. The proxy enables this, while injected test servers opt out.
+export const smartRoute = process.env.VENICE_WEB_SMART_ROUTE !== '0'
+
+/** Tool envelope sent to Venice. XML is experimental and only enabled on classic. */
+export const toolFormat = String(process.env.VENICE_WEB_TOOL_FORMAT ?? 'json').toLowerCase() === 'xml' ? 'xml' : 'json'
 
 /**
  * The judge: a second model call that decides whether a reply without tool

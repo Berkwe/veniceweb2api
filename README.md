@@ -349,7 +349,9 @@ All environment variables are optional:
 | `VENICE_WEB_INSTALL_DIR` | `~/.local/share/veniceweb2api` | code copy location for `install.sh` |
 | `VENICE_WEB_PORT` | `3456` | proxy port (`3462` in `local_start`, `3463` in `lan_start`) |
 | `VENICE_WEB_HOST` | `127.0.0.1` | proxy bind address |
-| `VENICE_WEB_CHAT_ROUTE` | per model | force `classic` or `agent` route (disables cross-route fallback) |
+| `VENICE_WEB_CHAT_ROUTE` | per model | force `classic` or `agent` route (disables smart routing and cross-route fallback) |
+| `VENICE_WEB_SMART_ROUTE` | `1` | use classic for short Flash turns that fit the measured classic window; set `0` to keep historical per-model routing |
+| `VENICE_WEB_TOOL_FORMAT` | `json` | tool envelope format (`json` or experimental `xml`); XML is classic-route-only and validates complete calls before dispatch |
 | `VENICE_WEB_DEBUG` | off | write raw model replies to `<config dir>/debug.log` |
 | `VENICE_WEB_DUMP` | off | dump the last translated upstream request |
 | `VENICE_WEB_TRANSPORT` | `auto` | upstream transport: `auto` (curl when installed), `curl`, or `fetch` |

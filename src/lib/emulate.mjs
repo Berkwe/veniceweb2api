@@ -18,6 +18,7 @@ import { FLASH_41_MODEL_IDS, MODELS } from './models.mjs'
 import { readLenient } from './lenient-json.mjs'
 import { repairJsonControlChars } from './sanitize.mjs'
 import { formatToolDefinitions } from './tool-definitions.mjs'
+import { createXmlToolSieve } from './xml-tool-sieve.mjs'
 
 /**
  * Instruction appended to the system prompt. Small models obey a short, blunt
@@ -30,6 +31,20 @@ import { formatToolDefinitions } from './tool-definitions.mjs'
  * not enough, by a second model (the judge), so it works the same in every
  * language.
  */
+export const XML_TOOL_PROMPT = `You are connected to an external agent that executes tools on the user's computer; they are NOT Venice server tools.
+Return normal text for the user when no tool is needed. To request a tool, emit exactly one complete tag of this form and stop:
+<tool_call name="exact tool name">{"argument":"value"}</tool_call>
+The JSON body must be one valid object matching that tool's schema. Do not emit a tool tag until its complete JSON body is ready. Never emit a partial, malformed, or unknown tool call. You may emit multiple complete tool_call tags when parallel calls are allowed.
+`
+
+// Recovery reminders must use the same contract as the attempt being retried;
+// JSON-only reminders on an XML classic attempt can make a correct retry parse
+// as prose and spend another upstream round.
+export const XML_RETRY_REMINDER =
+  'Use the XML tool format for this retry. Return normal text directly when the request is finished, or emit one complete <tool_call name="exact tool name">JSON object</tool_call> and stop. Never return the JSON envelope, markdown fences, partial tags, or invented tool results.'
+export const XML_NATIVE_CALL_REMINDER =
+  'Venice internal native-tool routing is not the external tool interface. In this XML retry, never use native functions or DSML. If an external tool is needed, emit exactly one complete <tool_call name="exact tool name">JSON object</tool_call>; otherwise return the evidence-based final text.'
+
 export const TOOL_PROMPT = `You are connected to an external agent that executes tools on the user's computer; they are NOT Venice server tools.
 Return ONLY one valid JSON object, without markdown fences and without any text outside JSON, with this exact shape:
 {"content":"text for the user, or an empty string","status":"continue","tool_calls":[{"name":"exact tool name","arguments":{}}]}
@@ -684,7 +699,7 @@ function compactToolHistory(messages, budget) {
  *
  * @returns {{ request: object, toolNames: Set<string>, toolSchemas: Map<string, object>, emulatedTools: boolean, shortenedResults: number, images: {mediaId: string, mimeType: string, data: Buffer}[] }}
  */
-export function toVeniceRequest(body) {
+export function toVeniceRequest(body, { format = 'json' } = {}) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw new RequestError('the request body must be a JSON object')
   if (body.model === 'deepseek-v4-1-flash-1017') {
     throw new RequestError('Flash 1017 is no longer in the free web catalogue. Select deepseek-v4-1-flash-1214.', 'model_not_found')
@@ -848,7 +863,8 @@ export function toVeniceRequest(body) {
       if (error instanceof RangeError) throw new RequestError('Tool definitions are nested too deeply')
       throw error
     }
-    const contract = compactRunner ? RUNNER_PROMPT : directFlash ? FLASH_TOOLS : TOOL_PROMPT
+    const xml = format === 'xml' && !compactRunner
+    const contract = xml ? XML_TOOL_PROMPT : compactRunner ? RUNNER_PROMPT : directFlash ? FLASH_TOOLS : TOOL_PROMPT
     const header = `${contract}\n${calling}`
     const serial = body.parallel_tool_calls === false ? '\nReturn at most one tool call per turn. Wait for the result before sending another.' : ''
     instructions.push(`${header}\nTool choice: ${JSON.stringify(choice)}.${serial}\nAvailable tools:\n${definitions}`)
@@ -861,15 +877,17 @@ export function toVeniceRequest(body) {
     const hint = deepseek && Array.isArray(required) && required.includes('description')
       ? ' For run_code, include all required arguments (' + required.join(', ') + ') in the JSON tool_calls array. Never invoke a native tool.'
       : ''
-    const format = compactRunner
-      ? 'Reply only in JSON. For action use tool_calls with name, description and code. Never call native functions.'
-      : `(format reminder) ${reminder}${hint}`
+    const reminderFormat = xml
+      ? '(format reminder) Emit normal text directly, or one complete <tool_call name="exact tool name">JSON object</tool_call>; never dispatch partial or malformed XML.'
+      : compactRunner
+        ? 'Reply only in JSON. For action use tool_calls with name, description and code. Never call native functions.'
+        : `(format reminder) ${reminder}${hint}`
     messages.push({
       id: randomUUID(),
       type: 'message',
       status: 'completed',
       role: 'user',
-      content: [{ type: 'output_text', text: format, annotations: [] }],
+      content: [{ type: 'output_text', text: reminderFormat, annotations: [] }],
     })
   }
 
@@ -887,6 +905,10 @@ export function toVeniceRequest(body) {
     toolNames: names,
     toolSchemas: new Map(tools.map((tool) => [tool.function.name, tool.function.parameters ?? {}])),
     emulatedTools: tools.length > 0,
+    // XML is not compatible with the compact run_code runner contract yet;
+    // expose the effective format so the server cannot select an XML parser
+    // while still sending the JSON-only runner prompt.
+    toolFormat: format === 'xml' && tools.length > 0 && !compactRunner ? 'xml' : 'json',
     // bytes for the `input_image` parts above; they travel as multipart fields
     images,
   }
@@ -1021,6 +1043,20 @@ export function parseNativeCalls(text) {
         }
       }
       args[key] = value
+    }
+    // DeepSeek's native DSML sometimes wraps the complete argument object in
+    // two synthetic parameters:
+    //   parameter name="arguments" string="false">{...}</parameter>
+    //   parameter name="name" string="true">file_read</parameter>
+    // Those parameters describe the invocation itself, not arguments named
+    // `arguments` and `name`. Unwrap only this exact shape so a legitimate
+    // tool argument with either name is left untouched.
+    const wrapped = args.arguments
+    if (args.name === name && wrapped && typeof wrapped === 'object' && !Array.isArray(wrapped) &&
+        Object.keys(args).every(key => key === 'arguments' || key === 'name')) {
+      Object.assign(args, wrapped)
+      delete args.arguments
+      delete args.name
     }
     calls.push({ name, arguments: args })
   }
@@ -1408,6 +1444,51 @@ export function extractEnvelopes(text) {
  * Turns a raw model reply into `{ content, tool_calls, sawEnvelope, brokenEnvelope, status }`.
  * `sawEnvelope: false` means the model ignored the format entirely.
  */
+/** Parse classic XML tool tags through the same terminal schema gate as JSON calls. */
+export function parseXmlToolReply(text, schemas) {
+  const rawText = text ?? ''
+  // Classic XML mode still accepts a complete, root-level DeepSeek DSML block
+  // as a compatibility fallback, but only through the existing parser +
+  // canonical schema gate. Fenced/quoted/ordinary DSML-looking prose is not a
+  // dispatch source.
+  const nativeRoot = /^\s*<\s*(?:[｜|]\s*DSML\s*[｜|]\s*)?(?:calls|function_calls)\b/i.test(rawText) &&
+    /<\/\s*(?:[｜|]\s*DSML\s*[｜|]\s*)?(?:calls|function_calls)\s*>\s*$/i.test(rawText)
+  const nativeCalls = nativeRoot ? parseNativeCalls(rawText) : []
+  const sieve = createXmlToolSieve({ schemas })
+  const first = sieve.feed(rawText)
+  const syntaxComplete = sieve.complete
+  const end = sieve.result()
+  const rawCalls = end.calls.map(call => ({
+    id: newCallId(),
+    type: 'function',
+    function: { name: call.name, arguments: JSON.stringify(call.arguments) },
+  }))
+  const nativeRawCalls = rawCalls.length ? [] : nativeCalls.map(call => ({
+    id: newCallId(), type: 'function',
+    function: { name: call.name, arguments: JSON.stringify(call.arguments) },
+  }))
+  const rawContent = [first.text, end.text].filter(Boolean).join('').trim()
+  const message = {
+    content: nativeRawCalls.length ? stripToolMarkup(rawContent) : rawContent,
+    tool_calls: (rawCalls.length ? rawCalls : nativeRawCalls).length ? (rawCalls.length ? rawCalls : nativeRawCalls) : null,
+    sawEnvelope: sieve.sawTag || nativeRawCalls.length > 0,
+    brokenEnvelope: sieve.malformed || sieve.truncated,
+    truncated: sieve.truncated,
+    status: (rawCalls.length || nativeRawCalls.length) ? 'continue' : 'done',
+    dropped: [...end.dropped],
+    repaired: [],
+    // A validated call is complete as soon as its closing tag arrives; prose
+    // after that tag must not delay dispatch or force us to wait for EOF.
+    complete: (rawCalls.length > 0 && !sieve.truncated && !sieve.malformed) || nativeRawCalls.length > 0,
+  }
+  const syntaxDropped = message.dropped
+  inspectCalls(message, schemas)
+  message.dropped = [...new Set([...syntaxDropped, ...message.dropped])]
+  if (!message.tool_calls?.length) message.problems = message.dropped
+  message.xmlValidated = true
+  return message
+}
+
 export function parseToolReply(text) {
   const envelope = extractEnvelopes(text)
   if (envelope.truncated) return { ...envelope, tool_calls: null }

@@ -67,6 +67,39 @@ for (const ending of ['response.incomplete', null]) {
   })
 }
 
+test('native external loop reports routing without fabricating a literal error or logging arguments', async () => {
+  const entries = []
+  const observed = { log: (...parts) => entries.push(parts.join(' ')), warn: (...parts) => entries.push(parts.join(' ')) }
+  const events = [
+    { type: 'response.output_item.added', output_index: 0, item: { type: 'message' } },
+    { type: 'response.output_text.delta', output_index: 0, delta: '{not-json' },
+    ...[0, 1, 2].flatMap(n => [
+      { type: 'response.output_item.added', output_index: n + 1, item: { type: 'veniceai:tool_call_generation', id: `native-${n}` } },
+      { type: 'veniceai:tool_call_generation.in_progress', item_id: `native-${n}`, detected_tools: [{ type: 'Unrecognized', name: n === 0 ? 'shell_exec' : 'read_file' }] },
+      { type: 'response.output_item.done', output_index: n + 1, item: { type: 'veniceai:tool_call_generation', id: `native-${n}`, status: 'completed' } },
+    ]),
+  ]
+  const thinkingBody = { ...body, reasoning_effort: 'high' }
+  const mapping = toVeniceRequest(thinkingBody)
+  mapping.stats = {}
+  const result = await drain(openaiChunks(thinkingBody, mapping, stream(events), undefined, observed, {
+    chat: async () => response(text(toolReply)),
+  }))
+  assert.deepEqual(calls(result).map(c => JSON.parse(c.function.arguments)), [{ path: 'a.txt' }])
+  assert.equal(mapping.stats.nativeExternalAttempts, 1)
+  assert.equal(mapping.stats.nativeLoops, 1)
+  assert.equal(mapping.stats.retries, 1)
+  assert.equal(mapping.stats.attempts, 2)
+  assert.equal(mapping.stats.upstreamToolNotFound, undefined)
+  assert.equal(mapping.stats.nativeExternalSteps, 1)
+  const joined = entries.join(' ')
+  assert.match(joined, /native external attempt=1/)
+  assert.doesNotMatch(joined, /Tool not found/)
+  assert.match(joined, /shell_exec/)
+  assert.match(joined, /steps=1/)
+  assert.doesNotMatch(joined, /not-json|a\.txt|arguments/)
+})
+
 test('native external failures cannot escape as a final answer after retry exhaustion', async () => {
   const events = [native(), ...text('{"content":"The external tools are broken","status":"done","tool_calls":[]}')]
   let attempts = 0
@@ -97,7 +130,7 @@ test('a valid envelope after native external rounds is accepted without a retry'
   const chunks = await drain(openaiChunks(body, toVeniceRequest(body), stream(events), undefined, trace, {
     chat: async () => { throw new Error('unexpected retry') },
   }))
-  assert.equal(calls(chunks).length, 1)
+  assert.equal(calls(chunks).length, 0)
 })
 
 test('a valid run_code call is dispatched even when a nested tool name rides along', async () => {
@@ -414,4 +447,23 @@ test('a judge correction still propagates rate limits, permission errors, and ti
   await assert.rejects(recovery(wrong, [new Response(null, { status: 429 })], options), /429/)
   await assert.rejects(recovery(wrong, [new Response(null, { status: 403 })], options), { upstreamStatus: 403 })
   await assert.rejects(recovery(wrong, [new DOMException('timeout', 'TimeoutError')], options), { name: 'TimeoutError' })
+})
+
+test('max recovery uses the disabled cutoff, counts discarded reasoning, and dispatches once', async () => {
+  const request = { ...body, reasoning_effort: 'max' }
+  const mapping = { ...toVeniceRequest(request), stats: {} }
+  const blank = [{ type: 'response.reasoning_text.delta', delta: 'Tool not found' }, { type: 'response.completed' }]
+  const replies = [[{ ...native(), item_id: 1 }, { ...native(), item_id: 2 }, ...text(toolReply.replace('a.txt', 'wrong'))], text(toolReply)]
+  const result = await drain(openaiChunks(request, mapping, stream(blank), undefined, trace, {
+    chat: async req => {
+      assert.equal(req.reasoningMode, 'disabled')
+      return response(replies.shift())
+    },
+  }))
+  assert.equal(mapping.request.reasoningMode, 'enabled')
+  assert.equal(mapping.stats.nativeExternalSteps, 1)
+  assert.equal(mapping.stats.reasoningToolNotFound, 1)
+  assert.equal(mapping.stats.reasoningOnly, 1)
+  assert.equal(mapping.stats.attempts, 3)
+  assert.deepEqual(calls(result).map(c => JSON.parse(c.function.arguments)), [{ path: 'a.txt' }])
 })

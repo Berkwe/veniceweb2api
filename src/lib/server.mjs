@@ -12,7 +12,7 @@ import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { writeFileSync } from 'node:fs'
 import { createAdmission, discard, withHeadersTimeout, withRetryAfter } from './admission.mjs'
-import { chatRouteOverride, debug, dumpFile, host, judgeEnabled, judgeModelFor, judgeTimeoutMs, port, providerID } from './config.mjs'
+import { chatRouteOverride, debug, dumpFile, host, judgeEnabled, judgeModelFor, judgeTimeoutMs, port, providerID, toolFormat } from './config.mjs'
 import {
   RequestError, isRateLimit, requiredToolChoice,
   applyFallback,
@@ -26,7 +26,7 @@ import {
   judgeDecision,
   NATIVE_CALL_REMINDER,
   parseJudgeVerdict,
-  parseToolReply,
+  parseToolReply, parseXmlToolReply, XML_RETRY_REMINDER, XML_NATIVE_CALL_REMINDER,
   preferAnswer,
   serverLoopMessage,
   shouldRetry,
@@ -45,7 +45,7 @@ import { MODELS, openCodeLimit, routeFor } from './models.mjs'
 import { openVeniceInDefaultBrowser } from './browser.mjs'
 import { diagnostic, debugRaw, log, preview, warn } from './log.mjs'
 import { deepStripNulls, repairJsonControlChars } from './sanitize.mjs'
-import { AGENT_IMAGE_PATH, INFERENCE_PATH, SignInError, loadSession, resetSessionCache, upstreamChat } from './venice.mjs'
+import { AGENT_IMAGE_PATH, INFERENCE_PATH, SignInError, loadSession, resetSessionCache, serializeRequest, upstreamChat } from './venice.mjs'
 import {
   ImageRequestError,
   agentRequest,
@@ -60,6 +60,50 @@ import {
   pickImageModel,
   seedsFor,
 } from './imagegen.mjs'
+
+const logToolName = name => /^[a-zA-Z0-9._:-]{1,64}$/.test(name) ? name : '[other]'
+const TOOL_NOT_FOUND_PHRASE = 'tool not found'
+const TOOL_NOT_FOUND_PATTERN = /tool not found/gi
+const REASONING_DELTA_PATTERN = /^response\.(reasoning_text|reasoning_summary_text)\.delta$/
+
+// Smart-route probing and the actual send both need the classic representation.
+// Cache it by the immutable mapped request so route selection does not rebuild
+// the complete history a third time. Sampling and image identities are part of
+// the key because both affect the classic payload.
+const classicRequestCache = new WeakMap()
+function invalidateClassicRequest(request) {
+  classicRequestCache.delete(request)
+}
+function classicRequestFor(request, mapping) {
+  const images = mapping.images ?? []
+  const sampling = mapping.sampling
+  const cached = classicRequestCache.get(request)
+  if (cached?.images === images && cached.sampling === sampling) return cached.payload
+  const payload = toClassicRequest(request, mapping)
+  classicRequestCache.set(request, { images, sampling, payload })
+  return payload
+}
+
+/**
+ * Prefer classic for short Flash turns: unlike the agent endpoint it does not
+ * run Venice's hidden native-tool loop. Keep long prompts on agent because the
+ * measured classic window is only 34k tokens for these variants. An explicit
+ * VENICE_WEB_CHAT_ROUTE always wins.
+ */
+export function routeForRequest(body, mapping, override = chatRouteOverride) {
+  const selected = routeFor(body.model, override)
+  if (override || selected !== 'agent') return selected
+  const model = MODELS[body.model]
+  if (!model?.classicWindow || mapping.images?.length) return selected
+  try {
+    const imageTokensUsed = mapping.images?.reduce((total, image) => total + imageTokens(image.data), 0) ?? 0
+    const fits = request => classicPromptTokens(classicRequestFor(request, mapping)) + imageTokensUsed <= model.classicWindow
+    const recovery = withRetryReminder(mapping.request, NATIVE_CALL_REMINDER)
+    return fits(mapping.request) && fits(recovery) ? 'classic' : selected
+  } catch {
+    return selected
+  }
+}
 
 const json = (res, status, payload) => {
   res.writeHead(status, { 'content-type': 'application/json' })
@@ -149,7 +193,7 @@ async function readWithTimeout(reader, ms = idleMs) {
 
 function sendChat(chat, request, mapping, signal) {
   if (!mapping.classic) return chat(request, INFERENCE_PATH, signal, mapping.images)
-  const payload = toClassicRequest(request, mapping)
+  const payload = classicRequestFor(request, mapping)
   if (request.modelId === 'deepseek-v4-1-flash-1214' && mapping.emulatedTools && mapping.toolNames?.size) {
     const protectedText = protectNumericCarets(payload)
     mapping.caretMarker = protectedText?.marker
@@ -201,6 +245,38 @@ export async function* collectStream(upstreamBody, mapping, chunk, { stopServerL
   const onAbort = () => discard(reader, signal.reason)
   signal?.addEventListener('abort', onAbort, { once: true })
   let firstText = true
+  let firstReasoning = true
+  const stats = mapping.stats
+  // Count literal mentions independently from native routing. Never save model
+  // text or make dispatch/retry decisions based on the wording of a reply.
+  const tails = new Map()
+  function observe(field, delta) {
+    if (!stats || !delta || typeof delta !== 'string') return
+    const carry = tails.get(field) ?? ''
+    const combined = carry + delta
+    const phrase = TOOL_NOT_FOUND_PHRASE
+    TOOL_NOT_FOUND_PATTERN.lastIndex = 0
+    let hits = 0
+    let match
+    while ((match = TOOL_NOT_FOUND_PATTERN.exec(combined))) {
+      // Count a match only when it contributes at least one new byte. A
+      // complete phrase retained from the previous delta must not be counted
+      // again when the next delta arrives.
+      if (match.index + phrase.length > carry.length) hits++
+    }
+    if (hits) stats[field] = (stats[field] ?? 0) + hits
+    tails.set(field, combined.slice(-(phrase.length - 1)))
+  }
+  function reasoning(delta) {
+    if (delta && firstReasoning) {
+      firstReasoning = false
+      mapping.onFirstReasoning?.()
+    }
+    if (stats) stats.reasoningChars = (stats.reasoningChars ?? 0) + delta.length
+    observe('reasoningToolNotFound', delta)
+    state.reasoningParts.push(delta)
+    return chunk({ reasoning_content: delta })
+  }
   const stream = mapping.classic ? classicReader() : sseReader()
   const state = {
     text: '',
@@ -217,12 +293,14 @@ export async function* collectStream(upstreamBody, mapping, chunk, { stopServerL
     nativeExternalTools: new Set(),
     nativeExternalSteps: new Set(),
     envelopeTextSeen: false,
-    nativeOutputIndexes: new Set(),
     serverLoop: false,
     incomplete: false,
     events: {},
   }
   const itemTypes = new Map()
+  const typesById = new Map()
+  const nativeType = 'veniceai:tool_call_generation'
+  if (stats) stats.attempts = (stats.attempts ?? 0) + 1
 
   const apply = (event) => {
     const served = event.type === 'veniceai:serving_model' ? event.model
@@ -231,6 +309,7 @@ export async function* collectStream(upstreamBody, mapping, chunk, { stopServerL
       throw new Error('Venice served ' + served + ' instead of ' + mapping.request.modelId)
     }
     if (event.type === 'error' || event.type === 'response.failed') {
+      observe('upstreamToolNotFound', event.message ?? event.error?.message ?? event.response?.error?.message)
       const codes = [event.status, event.code, event.error?.status, event.error?.code, event.response?.error?.status, event.response?.error?.code]
       if (codes.includes('stream_over_activity_timeout')) throw new DOMException('Upstream stream duration exceeded', 'TimeoutError')
       if (codes.some(code => code === 429 || code === '429' || code === 'rate_limit_exceeded')) {
@@ -241,8 +320,17 @@ export async function* collectStream(upstreamBody, mapping, chunk, { stopServerL
       throw new Error(event.message ?? event.error?.message ?? event.response?.error?.message ?? 'Venice generation failed')
     }
     if (event.type === 'response.output_item.added' && event.item?.type) {
-      itemTypes.set(event.output_index, event.item.type)
-      if (event.item.type === 'veniceai:tool_call_generation') state.nativeOutputIndexes.add(event.output_index)
+      if (event.item.id != null) typesById.set(event.item.id, event.item.type)
+      if (event.output_index != null) itemTypes.set(event.output_index, event.item.type)
+    }
+    if (event.type === 'response.output_item.done' && /server_function_call/.test(event.item?.type ?? '')) {
+      // Dedicated result/error fields only, never the input arguments or a
+      // duplicate of model text from response.completed.
+      const result = event.item.output ?? event.item.error ?? event.item.result
+      if (result != null) {
+        observe('upstreamToolNotFound', typeof result === 'string' ? result : JSON.stringify(result))
+        tails.delete('upstreamToolNotFound')
+      }
     }
     if (event.type === 'response.output_item.done' && event.item?.type === 'veniceai:compaction') {
       const original = event.item.original_token_count
@@ -266,70 +354,67 @@ export async function* collectStream(upstreamBody, mapping, chunk, { stopServerL
       }
     }
     if (event.type === 'veniceai:tool_call_generation.in_progress') {
-      // Count the step as soon as its in-progress marker arrives. Some Venice
-      // responses omit response.output_item.done; waiting for that event lets a
-      // native Tool-not-found loop run past every guard.
-      if (event.item_id) state.steps.add(event.item_id)
+      // One marker can report several parallel tools. Count it once, even
+      // without an ID, and deduplicate replays of a known ID (including 0).
+      const step = event.item_id ?? Symbol('anonymous step')
+      if (event.item_id != null) typesById.set(step, nativeType)
+      state.steps.add(step)
       for (const tool of event.detected_tools ?? []) {
-        if (!tool?.name) continue
+        if (typeof tool?.name !== 'string' || !tool.name) continue
         state.nativeTools.add(tool.name)
-        // In a real emulated request `toolNames` is non-empty. Keep the
-        // synthetic/tool-less collector mode usable for reasoning-only tests;
-        // it has no external tool contract to protect. Actual requests classify
-        // both unrecognized native calls and advertised names as external.
-        const hasExternalContract = (mapping.toolNames?.size ?? 0) > 0
-        const external = hasExternalContract && (tool.type === 'Unrecognized' || mapping.toolNames?.has(tool.name))
-        if (external) {
+        if (mapping.toolNames?.size && (tool.type === 'Unrecognized' || mapping.toolNames.has(tool.name))) {
           state.nativeExternalTools.add(tool.name)
-          // Native calls cannot execute client tools inside Venice. Give the
-          // model two chances to self-correct, then leave the upstream loop and
-          // retry with the explicit external-tool reminder. This applies to all
-          // tool names/models, not only DeepSeek run_code.
-          if (stopServerLoop && mapping.emulatedTools && !state.envelopeTextSeen) {
-            state.nativeExternalSteps.add(event.item_id ?? `native-${state.nativeExternalSteps.size}`)
-            if (state.nativeExternalSteps.size >= 3) {
-              state.serverLoop = true
-              state.terminal = true
-              return STOP
-            }
-          }
+          state.nativeExternalSteps.add(step)
         }
       }
-      if (stopServerLoop && mapping.emulatedTools && serverLoopReached(state, mapping.request?.reasoningMode)) {
-        state.serverLoop = true
-        state.terminal = true
-        return STOP
-      }
-    }
-    if (event.item?.type === 'veniceai:tool_call_generation' && event.item.id) {
+    } else if (event.item?.type === nativeType && event.item.id != null) {
       state.steps.add(event.item.id)
-      if (stopServerLoop && mapping.emulatedTools && serverLoopReached(state, mapping.request?.reasoningMode)) {
-        state.serverLoop = true
-        state.terminal = true
-        return STOP
-      }
+    }
+    if ((event.type === 'veniceai:tool_call_generation.in_progress' || event.item?.type === nativeType) &&
+        stopServerLoop && mapping.emulatedTools && serverLoopReached(state, mapping.request?.reasoningMode)) {
+      state.serverLoop = true
+      state.terminal = true
+      return STOP
     }
     if (event.type === 'response.output_text.delta') {
       const delta = event.delta ?? ''
-      if (firstText && delta && itemTypes.get(event.output_index) !== 'reasoning') {
+      const itemType = typesById.get(event.item_id) ?? itemTypes.get(event.output_index)
+      if (itemType === 'reasoning') return reasoning(delta)
+      if (mapping.emulatedTools && itemType === nativeType) {
+        observe('nativeTextToolNotFound', delta)
+        return null
+      }
+      observe('textToolNotFound', delta)
+      const canonicalText = !mapping.emulatedTools || itemType === 'message' ||
+        (!state.nativeTools.size && !state.nativeExternalTools.size) || state.envelopeTextSeen
+      if (firstText && delta && canonicalText) {
         firstText = false
         mapping.onFirstText?.()
       }
-      if (itemTypes.get(event.output_index) === 'reasoning') {
-        if (delta && !state.reasoning) mapping.onFirstReasoning?.()
-        state.reasoningParts.push(delta)
-        return chunk({ reasoning_content: delta })
-      }
-      // Text attached to Venice's native tool-call item is not our external
-      // JSON envelope. Do not let it defeat the native-loop cutoff.
-      if (mapping.emulatedTools && state.nativeOutputIndexes.has(event.output_index)) return null
       if (mapping.emulatedTools) {
+        // XML tool calls are terminal-safe after the closing tag and canonical
+        // parser gate. Classic has no explicit completion event, so stop the
+        // upstream reader here instead of waiting for the model's final prose.
+        if (mapping.classic && mapping.toolFormat === 'xml' && delta) {
+          const candidate = state.textParts.join('') + delta
+          const parsed = parseXmlToolReply(candidate, mapping.toolSchemas)
+          if (parsed.complete && parsed.tool_calls?.length) {
+            state.textParts.push(delta)
+            state.terminal = true
+            // Reader cancellation is handled in the outer finally block; this
+            // leaves the provider body drained/cancelled before dispatch.
+            return STOP
+          }
+        }
         // Do not treat arbitrary native-tool prose as proof that an external
         // envelope exists. Keep only a tiny prefix for classification; the full
         // text remains in textParts for the normal parser.
         if (!state.envelopeTextSeen && state.envelopeCandidate.length < 128) {
           state.envelopeCandidate += delta.slice(0, 128 - state.envelopeCandidate.length)
-          state.envelopeTextSeen = state.envelopeCandidate.trimStart().startsWith('{')
+          // A leading brace alone is not evidence of our JSON contract. Native
+          // errors and prose can start with `{`; only a known envelope key may
+          // defer the native-loop fast cut while the payload is completed.
+          state.envelopeTextSeen = /^\s*\{\s*"(?:content|status|tool_calls)"\s*:/.test(state.envelopeCandidate)
         }
         state.textParts.push(delta)
       }
@@ -338,10 +423,8 @@ export async function* collectStream(upstreamBody, mapping, chunk, { stopServerL
         return chunk({ content: delta })
       }
     }
-    if (/^response\.(reasoning_text|reasoning_summary_text)\.delta$/.test(event.type)) {
-      if (event.delta && !state.reasoning) mapping.onFirstReasoning?.()
-      state.reasoningParts.push(event.delta ?? '')
-      return chunk({ reasoning_content: event.delta ?? '' })
+    if (REASONING_DELTA_PATTERN.test(event.type)) {
+      return reasoning(event.delta ?? '')
     }
     if (event.type === 'response.completed') {
       state.terminal = true
@@ -374,6 +457,13 @@ export async function* collectStream(upstreamBody, mapping, chunk, { stopServerL
   } finally {
     signal?.removeEventListener('abort', onAbort)
     discard(reader)
+    if (stats && state.nativeExternalSteps.size) {
+      stats.nativeExternalSteps = (stats.nativeExternalSteps ?? 0) + state.nativeExternalSteps.size
+      stats.nativeExternalAttempts = (stats.nativeExternalAttempts ?? 0) + 1
+    }
+    if (stats && state.reasoningParts.length && !state.textParts.length && !state.answer && state.terminal && !state.serverLoop) {
+      stats.reasoningOnly = (stats.reasoningOnly ?? 0) + 1
+    }
   }
   if (state.textParts.length) state.text = state.textParts.join('')
   if (state.reasoningParts.length) state.reasoning = state.reasoningParts.join('')
@@ -392,10 +482,15 @@ const STOP = Symbol('stop')
  */
 const SERVER_LOOP_STEPS = 12
 const THINKING_NATIVE_STEPS = 40
+// External client tools cannot execute inside Venice's internal agent loop.
+// Stop on the first detected external/native step, before Venice can answer it
+// with a hidden "Tool not found" result and ask the model to try again.
+const NATIVE_EXTERNAL_STEPS = 1
 
 function serverLoopReached(state, reasoningMode) {
-  // Thinking can emit several native rounds before its first JSON envelope.
-  // Do not cut that turn at step 2; keep a finite ceiling in every mode.
+  // Thinking can emit reasoning before its first JSON envelope, but one
+  // external/native client-tool step is already enough to trigger recovery.
+  if (!state.envelopeTextSeen && state.nativeExternalSteps.size >= NATIVE_EXTERNAL_STEPS) return true
   const thinking = reasoningMode === 'enabled' || reasoningMode === 'adaptive'
   if (thinking && !state.envelopeTextSeen && state.nativeTools.size) return state.steps.size > THINKING_NATIVE_STEPS
   return state.steps.size > SERVER_LOOP_STEPS || (!thinking && state.steps.size > 1 && state.nativeTools.size > 0 && !state.envelopeTextSeen)
@@ -465,7 +560,7 @@ export async function* openaiChunks(body, mapping, upstreamBody, signal, trace =
     const required = requiredToolChoice(body)
     const available = [...mapping.toolNames]
     let attempt = 0
-    const read = (text, collected) => {
+    const read = (text, collected, attemptMapping = mapping) => {
       // every attempt, not only the one that is kept: discarded retries are where
       // the odd replies hide
       debugRaw(
@@ -474,9 +569,20 @@ export async function* openaiChunks(body, mapping, upstreamBody, signal, trace =
           `${collected.serverLoop ? ' • stopped' : ''} • ${JSON.stringify(collected.events)}`,
         text,
       )
+      if (collected.nativeExternalTools.size) {
+        // This is a routing signal, NOT confirmation of an upstream error.
+        const names = [...collected.nativeExternalTools].slice(0, 8).map(logToolName)
+        log(`  ~ native external attempt=${attempt} detected=${names.join(',')} steps=${collected.nativeExternalSteps.size}`)
+      }
+      const literalFields = ['reasoningToolNotFound', 'nativeTextToolNotFound', 'textToolNotFound', 'upstreamToolNotFound']
+      const literalCount = literalFields.reduce((sum, field) => sum + (stats?.[field] ?? 0), 0)
+      if (literalCount) {
+        const channels = literalFields.filter(field => stats?.[field]).join(',')
+        log(`  ~ literal "Tool not found" observed count=${literalCount} channels=${channels}`)
+      }
       if (collected.serverLoop) {
         if (stats) stats.nativeLoops = (stats.nativeLoops ?? 0) + 1
-        log(`  ~ venice tool loop stopped after ${collected.steps.size} steps (native calls: ${[...collected.nativeTools].join(', ') || '?'})`)
+        log(`  ~ venice tool loop stopped after ${collected.steps.size} steps (native calls: ${[...collected.nativeTools].slice(0, 8).map(logToolName).join(', ') || '?'})`)
         return serverLoopMessage()
       }
       // A partial envelope is not safe to dispatch, even if JSON repair finds
@@ -485,7 +591,11 @@ export async function* openaiChunks(body, mapping, upstreamBody, signal, trace =
         if (stats) stats.incomplete = (stats.incomplete ?? 0) + 1
         return { ...serverLoopMessage(), incomplete: true }
       }
-      const parsed = parseToolReply(text)
+      // XML is experimental and classic-only. The gate is evaluated for this
+      // attempt, so an agent route (or an agent retry) always remains JSON.
+      const parsed = attemptMapping.classic && attemptMapping.toolFormat === 'xml'
+        ? parseXmlToolReply(text, attemptMapping.toolSchemas)
+        : parseToolReply(text)
       if (parsed.truncated) {
         // Classic has no terminal event. A clean HTTP EOF can still cut
         // through a tool payload. Never dispatch a syntactically repaired prefix.
@@ -494,7 +604,7 @@ export async function* openaiChunks(body, mapping, upstreamBody, signal, trace =
         if (stats) stats.truncated = (stats.truncated ?? 0) + 1
         return { ...serverLoopMessage(), incomplete: true }
       }
-      for (const rename of inspectCalls(parsed, mapping.toolSchemas)) log(`  ~ tool name ${rename}`)
+      if (!parsed.xmlValidated) for (const rename of inspectCalls(parsed, attemptMapping.toolSchemas)) log(`  ~ tool name ${rename}`)
       if (body.parallel_tool_calls === false && parsed.tool_calls?.length > 1) {
         const reason = 'parallel_tool_calls is false. Return only the next single tool call and wait for its result'
         parsed.dropped.push(...parsed.tool_calls.map(() => reason))
@@ -513,16 +623,24 @@ export async function* openaiChunks(body, mapping, upstreamBody, signal, trace =
       // Failed native external calls are not evidence of client tool execution.
       // Legitimate Venice built-ins (e.g. view_media) must not taint an answer.
       if (collected.nativeExternalTools.size && !parsed.tool_calls?.length) {
+        if (stats) stats.nativeContamination = (stats.nativeContamination ?? 0) + 1
         return { ...serverLoopMessage(), nativeContamination: true }
       }
       return parsed
     }
-    message = read(state.text, state)
+    message = read(state.text, state, mapping)
     const last = body.messages?.findLast(item => item.role !== 'system' && item.role !== 'developer')
-    const assess = candidate => shouldRetry({
-      message: candidate, lastRole: last?.role, available, required,
-      acceptDone: (body.tool_choice ?? 'auto') === 'auto',
-    })
+    const assess = candidate => {
+      // XML classic mode accepts ordinary final text without a tool tag.
+      if (mapping.classic && mapping.toolFormat === 'xml' && !required && !candidate.sawEnvelope &&
+          !candidate.tool_calls && !candidate.problems?.length && !candidate.truncated) {
+        return { retry: false }
+      }
+      return shouldRetry({
+        message: candidate, lastRole: last?.role, available, required,
+        acceptDone: (body.tool_choice ?? 'auto') === 'auto',
+      })
+    }
     let judged = 0
     let formatRetries = 0
     let pendingCorrection
@@ -531,6 +649,8 @@ export async function* openaiChunks(body, mapping, upstreamBody, signal, trace =
     // replaced is retried again, so the next reminder has to explain the native
     // loop instead of repeating the reason of the first reply.
     let nativeLoopRetry = false
+    const attemptMappingForReminder = (currentMapping, xmlReminder, jsonReminder) =>
+      currentMapping.classic && currentMapping.toolFormat === 'xml' ? xmlReminder : jsonReminder
 
     // Up to two extra attempts while the reply is unhelpful. Every trigger is
     // structural (see shouldRetry); a reply that ends the turn right after a tool
@@ -551,7 +671,7 @@ export async function* openaiChunks(body, mapping, upstreamBody, signal, trace =
         decision = {
           ...decision,
           reason: `${decision.reason} after a native loop`,
-          reminder: `${NATIVE_CALL_REMINDER} ${decision.reminder}`,
+          reminder: attemptMappingForReminder(mapping, XML_NATIVE_CALL_REMINDER, `${NATIVE_CALL_REMINDER} ${decision.reminder}`),
         }
       }
       nativeLoopRetry = false
@@ -576,15 +696,20 @@ export async function* openaiChunks(body, mapping, upstreamBody, signal, trace =
       try {
         // the retry resends the same image parts, so their bytes go along again
         if (!repeating || repeating.nativeLoop) {
-          recoveryRequest = withRetryReminder(recoveryRequest, repeating ? NATIVE_CALL_REMINDER : decision.reminder)
+          const reminder = repeating ? NATIVE_CALL_REMINDER : decision.reminder
+          recoveryRequest = withRetryReminder(recoveryRequest,
+            attemptMappingForReminder(mapping, XML_RETRY_REMINDER, reminder))
         }
         // Spend the last format attempt on classic only if the entire prompt
         // fits the measured window. Keep agent-only features for other turns.
         const window = MODELS[body.model]?.classicWindow
         const fallback = !chatRouteOverride && mapping.classic === false && window && formatRetries === 2 &&
           message.serverLoop && !message.incomplete && !mapping.images.length &&
-          classicPromptTokens(toClassicRequest(recoveryRequest)) <= window
-        const retryMapping = fallback ? { ...mapping, classic: true } : mapping
+          classicPromptTokens(classicRequestFor(recoveryRequest, mapping)) <= window
+        const retryMapping = { ...mapping, request: recoveryRequest, classic: fallback ? true : mapping.classic }
+        // XML is opt-in only on actual classic attempts. Agent retries always
+        // parse/send the JSON envelope, while classic retries retain XML.
+        retryMapping.toolFormat = retryMapping.classic && mapping.toolFormat === 'xml' && !retryMapping.compactRunner ? 'xml' : 'json'
         if (stats) {
           stats.retries = (stats.retries ?? 0) + 1
           if (fallback) stats.fallback = 'classic'
@@ -605,7 +730,7 @@ export async function* openaiChunks(body, mapping, upstreamBody, signal, trace =
         const retryState = yield* collectStream(retryResponse.body, retryMapping, chunk, {
           stopServerLoop: true, signal,
         })
-        const retryMessage = read(retryState.text, retryState)
+        const retryMessage = read(retryState.text, retryState, retryMapping)
         if (correction && retryState.terminal &&
             !retryMessage.tool_calls && !retryMessage.serverLoop &&
             retryMessage.status === message.status && retryMessage.content === message.content) {
@@ -650,7 +775,9 @@ export async function* openaiChunks(body, mapping, upstreamBody, signal, trace =
     rejectInvalidCalls(message)
     if (stats) {
       stats.toolCalls = message.tool_calls?.length ?? 0
-      if (message.problems?.length || message.serverLoop || !message.sawEnvelope ||
+      const acceptedXmlPlain = mapping.classic && mapping.toolFormat === 'xml' && !required &&
+        !message.sawEnvelope && !message.tool_calls && !message.problems?.length && !message.truncated
+      if (message.problems?.length || message.serverLoop || (!acceptedXmlPlain && !message.sawEnvelope) ||
           (!message.tool_calls?.length && (required || message.status === 'continue' || message.brokenEnvelope))) {
         stats.recoveryFailed = true
       }
@@ -681,13 +808,13 @@ export async function* openaiChunks(body, mapping, upstreamBody, signal, trace =
     if (message.tool_calls) {
       finish = 'tool_calls'
       contentForUsage += JSON.stringify(message.tool_calls)
-      log(`  <- tools: ${message.tool_calls.map((call) => `${call.function.name}(${call.function.arguments.slice(0, 80)})`).join(' | ')}`)
+      log(`  <- tools: ${message.tool_calls.map(call => logToolName(call.function.name)).join(' | ')}`)
       yield chunk({
         content: message.content || '',
         tool_calls: message.tool_calls.map((call, index) => ({ index, ...call })),
       })
     } else {
-      log(`  <- no tools${message.status ? ` • status ${message.status}` : ''} • text: ${preview(message.content ?? '', 110)}`)
+      log(`  <- no tools${message.status ? ` • status ${message.status}` : ''} • chars=${message.content?.length ?? 0}`)
       yield chunk({ content: message.content ?? '' })
     }
   }
@@ -844,7 +971,7 @@ async function handleImageEdits(req, res) {
   return answerImages(res, 'image edit', instructions, images, model, format)
 }
 
-async function handleChat(req, res, recordOutcome, chat, heartbeatMs) {
+async function handleChat(req, res, recordOutcome, chat, heartbeatMs, autoRoute = false) {
   const requestId = randomUUID()
   res.setHeader('x-request-id', requestId)
   const trace = requestTrace(requestId)
@@ -864,11 +991,23 @@ async function handleChat(req, res, recordOutcome, chat, heartbeatMs) {
     if (!res.writableFinished) warn(`connection closed early, elapsed_ms=${Date.now() - started}`)
   })
   const body = await readJson(req)
-  const mapping = toVeniceRequest(body)
-  mapping.classic = routeFor(body.model, chatRouteOverride) === 'classic'
+  const mapping = toVeniceRequest(body, { format: 'json' })
+  // Set sampling before smart-route probing so the cached classic payload is
+  // exactly the one that will be sent upstream.
+  mapping.sampling = samplingOptions(body, MODELS[body.model])
+  mapping.classic = (autoRoute ? routeForRequest(body, mapping) : routeFor(body.model, chatRouteOverride)) === 'classic'
+  // Build the XML prompt only after route selection. This prevents XML from
+  // leaking onto agent requests while allowing classic fallback attempts to use
+  // the experimental sieve. Keep the initial JSON mapping for agent routes.
+  mapping.toolFormat = mapping.classic ? toolFormat : 'json'
+  if (mapping.toolFormat === 'xml') {
+    const xmlMapping = toVeniceRequest(body, { format: 'xml' })
+    // Respect the mapper's effective contract: compact run_code remains JSON
+    // until a dedicated XML runner grammar exists.
+    Object.assign(mapping, xmlMapping, { classic: true, toolFormat: xmlMapping.toolFormat })
+  }
   Object.assign(stats, { model: body.model, route: mapping.classic ? 'classic' : 'agent' })
   mapping.stats = stats
-  mapping.sampling = samplingOptions(body, MODELS[body.model])
   if (mapping.images.length && !MODELS[body.model].vision) throw new RequestError('This model does not support images')
 
   // Venice rejects null bytes ("String must not contain null bytes", HTTP 400)
@@ -878,6 +1017,9 @@ async function handleChat(req, res, recordOutcome, chat, heartbeatMs) {
   const scrubbed = deepStripNulls(mapping.request)
   const scrubbedBody = deepStripNulls(body)
   const nulls = scrubbed + scrubbedBody
+  // Route fitting may have cached a classic copy before the NUL scrub. Never
+  // send that pre-scrub representation after the mapped request was mutated.
+  if (scrubbed) invalidateClassicRequest(mapping.request)
   if (nulls) log(`   ~ scrubbed ${nulls} NUL byte(s) before sending upstream`)
 
   if (dumpFile) {
@@ -900,18 +1042,27 @@ async function handleChat(req, res, recordOutcome, chat, heartbeatMs) {
     stats.firstTextMs ??= Date.now() - started
     log(`first upstream text elapsed_ms=${Date.now() - started}`)
   }
-  const payload = JSON.stringify(mapping.request)
+  // Share the serialization with upstreamChat; long histories used to pay for
+  // the same full JSON.stringify once for diagnostics and once for transport.
+  const payload = serializeRequest(mapping.request, true)
   mapping.promptTokens = mappedPromptTokens(mapping.request, mapping.images)
   stats.mappedMs = Date.now() - started
   stats.shortenedResults = mapping.shortenedResults
   if (mapping.savedToolChars) stats.savedToolChars = mapping.savedToolChars
   stats.stream = body.stream !== false
+  const effort = body.reasoning_effort ?? body.reasoningEffort ?? body.reasoning?.effort
+  stats.requestedEffort = ['max', 'high', 'medium', 'low', 'minimal', 'adaptive', 'auto', 'none', 'disabled', 'off'].includes(effort)
+    ? effort : effort == null ? 'default' : 'other'
   stats.reasoningMode = mapping.request.reasoningMode
+  stats.messages = body.messages.length
+  stats.toolsOffered = mapping.toolNames.size
+  stats.upstreamBytes = Buffer.byteLength(payload)
+  stats.reasoningChars = 0
   stats.withTools = mapping.emulatedTools
   log(`mapped route=${mapping.classic ? 'classic' : 'agent'} elapsed_ms=${Date.now() - started}, mode=${mapping.request.reasoningMode}, shortened_results=${mapping.shortenedResults}, upstream_bytes=${Buffer.byteLength(payload)}`)
   const names = [...mapping.toolNames]
   log(
-    `-> ${body.model} • ${body.messages?.length ?? 0} msgs • ${names.length} tools${names.length ? ` [${names.join(',')}]` : ''}${mapping.images.length ? ` • ${mapping.images.length} image(s)` : ''} • stream=${body.stream !== false}`,
+    `-> ${body.model} • ${body.messages?.length ?? 0} msgs • ${names.length} tools${names.length ? ` [${names.map(logToolName).join(',')}]` : ''}${mapping.images.length ? ` • ${mapping.images.length} image(s)` : ''} • stream=${body.stream !== false}`,
   )
 
   const abort = new AbortController()
@@ -1050,7 +1201,7 @@ async function handleChat(req, res, recordOutcome, chat, heartbeatMs) {
   res.end()
 }
 
-export function createServer({ chat, startup = {}, heartbeatMs = 15_000, maxConcurrent, headersTimeoutMs } = {}) {
+export function createServer({ chat, startup = {}, heartbeatMs = 15_000, maxConcurrent, headersTimeoutMs, autoRoute = false } = {}) {
   const admission = createAdmission(maxConcurrent)
   const provider = withRetryAfter(upstreamChat)
   chat = withHeadersTimeout(chat ?? provider.chat, headersTimeoutMs)
@@ -1089,7 +1240,7 @@ export function createServer({ chat, startup = {}, heartbeatMs = 15_000, maxConc
         }
         if (url.pathname.endsWith('/images/generations')) return await handleImageGenerations(req, res)
         if (url.pathname.endsWith('/images/edits')) return await handleImageEdits(req, res)
-        return await handleChat(req, res, recordOutcome, chat, heartbeatMs)
+        return await handleChat(req, res, recordOutcome, chat, heartbeatMs, autoRoute)
       }
 
       if (req.method === 'POST' && url.pathname === '/reload') {

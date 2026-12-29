@@ -11,7 +11,7 @@ import { createServer as createHttpServer } from 'node:http'
 import { networkInterfaces } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { createServer } from './lib/server.mjs'
-import { host, port, requestTimeoutMs, sessionFile } from './lib/config.mjs'
+import { host, port, requestTimeoutMs, sessionFile, smartRoute } from './lib/config.mjs'
 import { log, warn } from './lib/log.mjs'
 import { loadSession, mintToken, refreshFreeModels } from './lib/venice.mjs'
 import { modelIds } from './lib/models.mjs'
@@ -26,7 +26,7 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
 // Limit incomplete uploads and headers independently of long streaming responses.
 const http = createHttpServer({ requestTimeout: 300_000, headersTimeout: 60_000 })
 const startup = {}
-const handler = createServer({ startup })
+const handler = createServer({ startup, autoRoute: smartRoute })
 
 http.on('request', (req, res) => {
   handler(req, res).catch((error) => {
