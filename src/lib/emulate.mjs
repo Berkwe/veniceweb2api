@@ -164,9 +164,22 @@ export function serverLoopMessage() {
 }
 
 /** Builds the reminder for tool calls the agent cannot execute. */
-export const invalidCallReminder = (problems, available) => {
+export const invalidCallReminder = (problems, available, schemas = new Map()) => {
   const runner = available.some((name) => CODE_MODE_TOOLS.has(name))
-  return `your last tool call(s) cannot be executed: ${problems.join('; ')}. Send the reply again with complete, valid tool calls. Only these exact top-level tool names exist: ${available.join(', ')}. Every required argument must be present under the exact name its tool schema uses.${runner ? ' A code runner among them reaches the other tools inside its code; those nested names are not top-level tool_calls.' : ''}`
+  const detail = [...new Set(problems.map(problem => {
+    const name = /^([A-Za-z0-9._:-]+):/.exec(problem)?.[1]
+    const schema = name ? schemas.get(name) : undefined
+    if (!schema) return ''
+    const required = Array.isArray(schema.required) ? schema.required : []
+    const properties = schema.properties && typeof schema.properties === 'object' ? schema.properties : {}
+    const fields = Object.entries(properties).map(([key, field]) => {
+      const type = Array.isArray(field?.type) ? field.type.join('|') : field?.type
+      const choices = Array.isArray(field?.enum) ? ` enum=${JSON.stringify(field.enum)}` : ''
+      return `${key}${required.includes(key) ? '*' : ''}${type ? `:${type}` : ''}${choices}`
+    })
+    return `${name} schema: ${fields.join(', ') || '(no declared fields)'}`
+  }).filter(Boolean))].join(' | ')
+  return `your last tool call(s) cannot be executed: ${problems.join('; ')}. Send the reply again with complete, valid tool calls. Only these exact top-level tool names exist: ${available.join(', ')}. Every required argument must be present under the exact name its tool schema uses.${detail ? ` Required fields are marked *; use this schema: ${detail}.` : ''}${runner ? ' A code runner among them reaches the other tools inside its code; those nested names are not top-level tool_calls.' : ''}`
 }
 
 /** Every value the envelope's `status` may take. */
@@ -236,7 +249,7 @@ export function requiredToolReminder(name) {
  * @param {{ message: {tool_calls: unknown[]|null, content: string, sawEnvelope: boolean, brokenEnvelope?: boolean, status?: string, problems?: string[]}, lastRole?: string, available?: string[], acceptDone?: boolean }} input
  * @returns {{ retry: boolean, reason?: string, reminder?: string, judge?: boolean }}
  */
-export function shouldRetry({ message, lastRole, available = [], acceptDone = false, required = null }) {
+export function shouldRetry({ message, lastRole, available = [], schemas = new Map(), acceptDone = false, required = null }) {
   if (message.serverLoop) return { retry: true, reason: 'venice tool loop', reminder: NATIVE_CALL_REMINDER }
   // Checked before the empty-reply rule: dropping an unusable call can leave a
   // reply with no calls and no content, and the model needs to hear which tool
@@ -245,7 +258,7 @@ export function shouldRetry({ message, lastRole, available = [], acceptDone = fa
     return {
       retry: true,
       reason: `invalid tool call (${message.problems.join('; ')})`,
-      reminder: invalidCallReminder(message.problems, available),
+      reminder: invalidCallReminder(message.problems, available, schemas),
     }
   }
   if (isEmptyAnswer(message) && !message.brokenEnvelope) {

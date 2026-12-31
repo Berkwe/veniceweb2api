@@ -693,6 +693,21 @@ test('the invalid-call reminder names the required argument rules', () => {
   assert.match(reminder, /exact name its tool schema uses/)
 })
 
+test('the invalid-call reminder includes the failing tool schema fields', () => {
+  const reminder = invalidCallReminder(
+    ['active_memory_update: missing required argument "content"'],
+    ['active_memory_update'],
+    new Map([['active_memory_update', { required: ['mode', 'content'], properties: {
+      mode: { type: 'string', enum: ['replace', 'append', 'prepend', 'patch'] },
+      content: { type: 'string' },
+    } }]]),
+  )
+  assert.match(reminder, /active_memory_update schema/)
+  assert.match(reminder, /mode\*:string/)
+  assert.match(reminder, /content\*:string/)
+  assert.match(reminder, /append/)
+})
+
 test('inspectCalls matches names case-insensitively and maps pwsh to shell', () => {
   const message = parseToolReply(
     '{"content":"","tool_calls":[{"name":"Read","arguments":{"path":"a"}},{"name":"PWSH","arguments":{"command":"dir"}}]}',

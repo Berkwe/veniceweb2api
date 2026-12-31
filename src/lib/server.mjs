@@ -637,7 +637,7 @@ export async function* openaiChunks(body, mapping, upstreamBody, signal, trace =
         return { retry: false }
       }
       return shouldRetry({
-        message: candidate, lastRole: last?.role, available, required,
+        message: candidate, lastRole: last?.role, available, schemas: mapping.toolSchemas, required,
         acceptDone: (body.tool_choice ?? 'auto') === 'auto',
       })
     }
